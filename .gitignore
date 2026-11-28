@@ -31,3 +31,5 @@ cloud-train/runtime/
 # local-only prototypes with machine-specific paths
 tools/security-agent/agent.py
 tools/security-agent/agent_tools.py
+native/NdasOfflineUpdater/build/
+native/NdasOfflineUpdater/build.log

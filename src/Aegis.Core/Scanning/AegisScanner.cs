@@ -117,14 +117,14 @@ public sealed class AegisScanner
         else if (Signatures.TryMatchHash(hashed.Sha256, hashed.Md5, hashed.Sha1, out var knownSignature,
                      out var matchedAlgorithm) && knownSignature is not null)
         {
-            var signatureName = knownSignature.ThreatName ?? "病毒库/已知恶意样本";
+            var signatureName = string.IsNullOrWhiteSpace(knownSignature.ThreatName)
+                ? knownSignature.DisplayLabel
+                : knownSignature.ThreatName!;
             detections.Add(new Detection
             {
                 RuleId = "Sig.病毒库",
                 Name = signatureName,
-                Description = knownSignature.ThreatName is { Length: > 0 }
-                    ? $"{matchedAlgorithm} 命中病毒库定义：{knownSignature.ThreatName}。"
-                    : $"{matchedAlgorithm} 命中病毒库的已知恶意样本。",
+                Description = $"{matchedAlgorithm} 命中病毒库定义：{signatureName}。",
                 Score = 100,
                 Severity = ThreatSeverity.Critical,
                 Source = DetectionSource.Hash,

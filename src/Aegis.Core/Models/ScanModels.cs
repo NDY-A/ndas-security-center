@@ -82,6 +82,7 @@ public sealed record ScanProgress
     public required int Detections { get; init; }
     public required int Skipped { get; init; }
     public required string CurrentPath { get; init; }
+    public IReadOnlyList<FileScanResult> NewFindings { get; init; } = Array.Empty<FileScanResult>();
 }
 
 public sealed record ScanOptions

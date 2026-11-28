@@ -10,6 +10,7 @@ public sealed class ScanJob
     private ScanJobState _state = ScanJobState.Queued;
     private ScanProgress? _progress;
     private ScanSummary? _summary;
+    private readonly List<FileScanResult> _liveDetections = new();
     private string? _error;
     private DateTimeOffset? _startedAt;
     private DateTimeOffset? _completedAt;
@@ -57,6 +58,17 @@ public sealed class ScanJob
             lock (_gate)
             {
                 return _summary;
+            }
+        }
+    }
+
+    public IReadOnlyList<FileScanResult> LiveDetections
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _liveDetections.ToArray();
             }
         }
     }
@@ -163,6 +175,10 @@ public sealed class ScanJob
             }
 
             _progress = progress;
+            if (progress.NewFindings.Count > 0)
+            {
+                _liveDetections.AddRange(progress.NewFindings);
+            }
         }
 
         RaiseChanged();

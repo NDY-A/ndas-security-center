@@ -10,6 +10,7 @@ namespace Aegis.App.Views;
 public sealed partial class ProtectionHistoryPage : Page
 {
     private bool _subscribed;
+    private readonly Dictionary<string, ScanJob> _watchedJobs = new(StringComparer.Ordinal);
 
     public ProtectionHistoryPage()
     {
@@ -56,6 +57,13 @@ public sealed partial class ProtectionHistoryPage : Page
             App.Services.Coordinator.JobCompleted -= OnJobCompleted;
             _subscribed = false;
         }
+
+        foreach (var job in _watchedJobs.Values)
+        {
+            job.Changed -= OnActiveJobChanged;
+        }
+
+        _watchedJobs.Clear();
     }
 
     private void OnStateChanged(object? sender, EventArgs e) =>
@@ -63,6 +71,29 @@ public sealed partial class ProtectionHistoryPage : Page
 
     private void OnJobCompleted(object? sender, ScanJob job) =>
         DispatcherQueue.TryEnqueue(RefreshHistory);
+
+    private void OnActiveJobChanged(object? sender, EventArgs e) =>
+        DispatcherQueue.TryEnqueue(RefreshHistory);
+
+    private void SyncActiveJobSubscriptions()
+    {
+        var running = App.Services.Coordinator.GetRunning();
+        var ids = running.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in _watchedJobs.Keys.Where(id => !ids.Contains(id)).ToArray())
+        {
+            _watchedJobs[id].Changed -= OnActiveJobChanged;
+            _watchedJobs.Remove(id);
+        }
+
+        foreach (var job in running)
+        {
+            if (!_watchedJobs.ContainsKey(job.Id))
+            {
+                job.Changed += OnActiveJobChanged;
+                _watchedJobs[job.Id] = job;
+            }
+        }
+    }
 
     private void RefreshHistory()
     {
@@ -80,7 +111,20 @@ public sealed partial class ProtectionHistoryPage : Page
             return;
         }
 
+        SyncActiveJobSubscriptions();
+
         var findings = new List<ScanResultRow>();
+        var runningCount = 0;
+        foreach (var job in services.Coordinator.GetRunning())
+        {
+            runningCount++;
+            var seenAt = job.StartedAt ?? job.SubmittedAt;
+            foreach (var finding in job.LiveDetections)
+            {
+                findings.Add(CreateRow(finding, seenAt));
+            }
+        }
+
         var scanCount = 0;
         foreach (var job in services.Coordinator.GetRecent(100)
                      .Where(job => job.Summary is not null)
@@ -97,11 +141,15 @@ public sealed partial class ProtectionHistoryPage : Page
         FindingsList.ItemsSource = findings;
         FindingsList.Visibility = findings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyFindingsPanel.Visibility = findings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        FindingsSummaryText.Text = scanCount == 0
+        var totalScans = scanCount + runningCount;
+        FindingsSummaryText.Text = totalScans == 0
             ? "尚未运行扫描。"
             : findings.Count == 0
-                ? $"最近 {scanCount} 次扫描未发现威胁。"
-                : $"最近 {scanCount} 次扫描共 {findings.Count} 个发现项。";
+                ? (runningCount > 0
+                    ? $"正在进行 {runningCount} 次扫描，尚未发现威胁。"
+                    : $"最近 {scanCount} 次扫描未发现威胁。")
+                : $"最近 {totalScans} 次扫描共 {findings.Count} 个发现项" +
+                  (runningCount > 0 ? "（扫描进行中，实时更新）。" : "。");
 
         var eventRows = services.HipsEvents.Select(HipsEventRow.From).ToArray();
         EventsList.ItemsSource = eventRows;

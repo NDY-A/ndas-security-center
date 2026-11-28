@@ -64,39 +64,33 @@ public sealed class RealtimeFileMonitor : IDisposable
         }
 
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var profile in UserProfileResolver.Resolve())
+        var usersRoot = Path.Combine(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\", "Users");
+        var usersRootWatched = Directory.Exists(usersRoot);
+        if (usersRootWatched)
         {
-            if (!string.IsNullOrWhiteSpace(profile.Desktop))
-            {
-                targets.Add(profile.Desktop);
-            }
-
-            if (!string.IsNullOrWhiteSpace(profile.Downloads))
-            {
-                targets.Add(profile.Downloads);
-            }
-
-            if (!string.IsNullOrWhiteSpace(profile.ProfilePath))
-            {
-                AddIfExists(targets, Path.Combine(profile.ProfilePath, "Desktop"));
-                AddIfExists(targets, Path.Combine(profile.ProfilePath, "Downloads"));
-            }
+            // 监控整个 C:\Users（所有用户、所有子目录），Desktop/Downloads 不再单独监控以免重复事件。
+            targets.Add(usersRoot);
         }
 
-        var usersRoot = Path.Combine(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\", "Users");
-        if (Directory.Exists(usersRoot))
+        if (!usersRootWatched)
         {
-            try
+            foreach (var profile in UserProfileResolver.Resolve())
             {
-                foreach (var profileDirectory in Directory.EnumerateDirectories(usersRoot))
+                if (!string.IsNullOrWhiteSpace(profile.Desktop))
                 {
-                    AddIfExists(targets, Path.Combine(profileDirectory, "Desktop"));
-                    AddIfExists(targets, Path.Combine(profileDirectory, "Downloads"));
+                    targets.Add(profile.Desktop);
                 }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                AddError("枚举用户目录失败：" + exception.Message);
+
+                if (!string.IsNullOrWhiteSpace(profile.Downloads))
+                {
+                    targets.Add(profile.Downloads);
+                }
+
+                if (!string.IsNullOrWhiteSpace(profile.ProfilePath))
+                {
+                    AddIfExists(targets, Path.Combine(profile.ProfilePath, "Desktop"));
+                    AddIfExists(targets, Path.Combine(profile.ProfilePath, "Downloads"));
+                }
             }
         }
 

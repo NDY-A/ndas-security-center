@@ -6,16 +6,21 @@ namespace Aegis.Core.Signatures;
 
 public sealed class DomainMatcher
 {
-    private readonly HashSet<string> _domains;
+    private readonly Dictionary<string, string?> _domains;
 
     public DomainMatcher(IEnumerable<string> domains)
+        : this(domains.Select(domain => new KeyValuePair<string, string?>(domain, null)))
     {
-        _domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var domain in domains)
+    }
+
+    public DomainMatcher(IEnumerable<KeyValuePair<string, string?>> domains)
+    {
+        _domains = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in domains)
         {
-            if (DomainName.TryNormalize(domain, out var normalized))
+            if (DomainName.TryNormalize(entry.Key, out var normalized))
             {
-                _domains.Add(normalized);
+                _domains.TryAdd(normalized, entry.Value);
             }
         }
     }
@@ -24,22 +29,36 @@ public sealed class DomainMatcher
 
     public string? Match(string host)
     {
+        return TryMatch(host, out var matched, out _) ? matched : null;
+    }
+
+    public string? MatchComment(string host)
+    {
+        return TryMatch(host, out _, out var comment) ? comment : null;
+    }
+
+    private bool TryMatch(string host, out string matched, out string? comment)
+    {
+        matched = string.Empty;
+        comment = null;
         if (!DomainName.TryNormalize(host, out var candidate))
         {
-            return null;
+            return false;
         }
 
         while (true)
         {
-            if (_domains.Contains(candidate))
+            if (_domains.TryGetValue(candidate, out var note))
             {
-                return candidate;
+                matched = candidate;
+                comment = note;
+                return true;
             }
 
             var dot = candidate.IndexOf('.');
             if (dot < 0 || dot == candidate.Length - 1)
             {
-                return null;
+                return false;
             }
 
             candidate = candidate[(dot + 1)..];
@@ -49,23 +68,34 @@ public sealed class DomainMatcher
 
 public sealed class IpMatcher
 {
-    private readonly HashSet<IPAddress> _addresses;
+    private readonly Dictionary<IPAddress, string?> _addresses;
 
     public IpMatcher(IEnumerable<string> addresses)
+        : this(addresses.Select(address => new KeyValuePair<string, string?>(address, null)))
     {
-        _addresses = new HashSet<IPAddress>();
-        foreach (var value in addresses)
+    }
+
+    public IpMatcher(IEnumerable<KeyValuePair<string, string?>> addresses)
+    {
+        _addresses = new Dictionary<IPAddress, string?>();
+        foreach (var entry in addresses)
         {
-            if (IPAddress.TryParse(value, out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            if (IPAddress.TryParse(entry.Key, out var address) &&
+                address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
             {
-                _addresses.Add(address);
+                _addresses.TryAdd(address, entry.Value);
             }
         }
     }
 
     public int Count => _addresses.Count;
 
-    public bool Contains(IPAddress address) => _addresses.Contains(address);
+    public bool Contains(IPAddress address) => _addresses.ContainsKey(address);
+
+    public string? CommentFor(IPAddress address)
+    {
+        return _addresses.TryGetValue(address, out var comment) ? comment : null;
+    }
 }
 
 public static partial class NetworkIndicatorExtractor
@@ -98,12 +128,15 @@ public static partial class NetworkIndicatorExtractor
             var known = domains.Match(match.Value);
             if (known is not null && seen.Add("d:" + known))
             {
+                var note = domains.MatchComment(match.Value);
                 results.Add(new NetworkIndicator
                 {
                     Kind = IndicatorKind.Domain,
                     Value = known.ToLowerInvariant(),
                     MatchedValue = match.Value.ToLowerInvariant(),
-                    Comment = "命中病毒库域名"
+                    Comment = string.IsNullOrWhiteSpace(note)
+                        ? "命中病毒库域名"
+                        : "命中病毒库域名：" + TruncateComment(note)
                 });
             }
         }
@@ -123,17 +156,26 @@ public static partial class NetworkIndicatorExtractor
 
             if (addresses.Contains(address) && seen.Add("i:" + address))
             {
+                var note = addresses.CommentFor(address);
                 results.Add(new NetworkIndicator
                 {
                     Kind = IndicatorKind.IpAddress,
                     Value = address.ToString(),
                     MatchedValue = address.ToString(),
-                    Comment = "命中病毒库 IP"
+                    Comment = string.IsNullOrWhiteSpace(note)
+                        ? "命中病毒库 IP"
+                        : "命中病毒库 IP：" + TruncateComment(note)
                 });
             }
         }
 
         return results;
+    }
+
+    private static string TruncateComment(string comment)
+    {
+        var value = comment.Trim();
+        return value.Length <= 160 ? value : value[..160] + "…";
     }
 }
 

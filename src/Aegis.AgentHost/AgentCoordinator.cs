@@ -54,6 +54,7 @@ public sealed class AgentCoordinator : IAsyncDisposable
 
     private AgentLaunchedProcess? _process;
     private AgentConnection? _connection;
+    private CancellationTokenSource? _connectionCts;
     private Task? _supervisorTask;
     private Task? _readLoopTask;
     private Task? _eventLoopTask;
@@ -334,9 +335,11 @@ public sealed class AgentCoordinator : IAsyncDisposable
 
         _process = launched;
         _connection = new AgentConnection(launched.StandardInput, launched.StandardOutput);
+        _connectionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var connectionToken = _connectionCts.Token;
 
-        _readLoopTask = Task.Run(() => ReadLoopAsync(_connection, cancellationToken));
-        _eventLoopTask = Task.Run(() => EventLoopAsync(_connection, cancellationToken));
+        _readLoopTask = Task.Run(() => ReadLoopAsync(_connection, connectionToken));
+        _eventLoopTask = Task.Run(() => EventLoopAsync(_connection, connectionToken));
 
         var hello = new AgentHelloMessage
         {
@@ -392,6 +395,11 @@ public sealed class AgentCoordinator : IAsyncDisposable
             if (_readLoopTask is { IsCompleted: true })
             {
                 return "agent 进程断开";
+            }
+
+            if (_eventLoopTask is { IsCompleted: true })
+            {
+                return "agent 事件循环退出";
             }
 
             var heartbeat = _lastHeartbeatAt;
@@ -619,6 +627,11 @@ public sealed class AgentCoordinator : IAsyncDisposable
         {
             // Shutdown.
         }
+        catch (ObjectDisposedException)
+        {
+            // The connection was torn down while this loop was still waiting; the
+            // supervisor will start a fresh connection and event loop.
+        }
         catch (Exception exception)
         {
             _lastError = "向 agent 写入事件失败：" + exception.Message;
@@ -708,6 +721,18 @@ public sealed class AgentCoordinator : IAsyncDisposable
         _process?.Dispose();
         _process = null;
 
+        if (_connectionCts is not null)
+        {
+            try
+            {
+                _connectionCts.Cancel();
+            }
+            catch
+            {
+                // ignore
+            }
+        }
+
         if (_connection is not null)
         {
             try
@@ -720,6 +745,8 @@ public sealed class AgentCoordinator : IAsyncDisposable
             }
         }
 
+        _connectionCts?.Dispose();
+        _connectionCts = null;
         _connection = null;
         _readLoopTask = null;
         _eventLoopTask = null;

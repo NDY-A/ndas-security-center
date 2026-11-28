@@ -41,8 +41,25 @@ public sealed class ScanEngine
         var bytesScanned = 0L;
         var cancelled = false;
         var findings = new ConcurrentBag<FileScanResult>();
+        var pendingFindings = new ConcurrentQueue<FileScanResult>();
         var errors = new ConcurrentQueue<ScanError>();
         var seenFiles = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+
+        IReadOnlyList<FileScanResult> TakeNewFindings()
+        {
+            if (pendingFindings.IsEmpty)
+            {
+                return Array.Empty<FileScanResult>();
+            }
+
+            var batch = new List<FileScanResult>();
+            while (batch.Count < 256 && pendingFindings.TryDequeue(out var finding))
+            {
+                batch.Add(finding);
+            }
+
+            return batch;
+        }
 
         var channel = Channel.CreateBounded<string>(new BoundedChannelOptions(2048)
         {
@@ -133,7 +150,8 @@ public sealed class ScanEngine
                                         FilesScanned = Volatile.Read(ref filesScanned),
                                         Detections = Volatile.Read(ref maliciousCount) + Volatile.Read(ref suspiciousCount),
                                         Skipped = Volatile.Read(ref filesSkipped),
-                                        CurrentPath = file
+                                        CurrentPath = file,
+                                        NewFindings = TakeNewFindings()
                                     });
                                 }
 
@@ -152,18 +170,22 @@ public sealed class ScanEngine
                                 case ThreatVerdict.Malicious:
                                     Interlocked.Increment(ref maliciousCount);
                                     findings.Add(result);
+                                    pendingFindings.Enqueue(result);
                                     break;
                                 case ThreatVerdict.Pua:
                                     Interlocked.Increment(ref puaCount);
                                     findings.Add(result);
+                                    pendingFindings.Enqueue(result);
                                     break;
                                 case ThreatVerdict.Attention:
                                     Interlocked.Increment(ref attentionCount);
                                     findings.Add(result);
+                                    pendingFindings.Enqueue(result);
                                     break;
                                 case ThreatVerdict.Suspicious:
                                     Interlocked.Increment(ref suspiciousCount);
                                     findings.Add(result);
+                                    pendingFindings.Enqueue(result);
                                     break;
                             }
 
@@ -175,7 +197,8 @@ public sealed class ScanEngine
                                     Detections = Volatile.Read(ref maliciousCount) + Volatile.Read(ref puaCount) +
                                                  Volatile.Read(ref attentionCount) + Volatile.Read(ref suspiciousCount),
                                     Skipped = Volatile.Read(ref filesSkipped),
-                                    CurrentPath = file
+                                    CurrentPath = file,
+                                    NewFindings = TakeNewFindings()
                                 });
                             }
                         }
@@ -268,15 +291,33 @@ public sealed class ScanEngine
 
         if (request.Profile == ScanProfileKind.Quick)
         {
-            var candidates = new[]
+            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            var usersRoot = Path.Combine(
+                Path.GetPathRoot(windows) ?? "C:\\", "Users");
+            var candidates = new List<string>();
+            if (Directory.Exists(usersRoot))
             {
-                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) is { Length: > 0 } local ? Path.Combine(local, "Temp") : string.Empty,
-                Path.GetTempPath(),
-                Environment.GetFolderPath(Environment.SpecialFolder.Startup),
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)
-            };
+                // 整个用户目录（含桌面、下载、Temp、启动文件夹和所有用户的资料）。
+                candidates.Add(usersRoot);
+            }
+            else
+            {
+                candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+                candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
+                if (Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) is { Length: > 0 } local)
+                {
+                    candidates.Add(Path.Combine(local, "Temp"));
+                }
+
+                candidates.Add(Path.GetTempPath());
+                candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.Startup));
+            }
+
+            candidates.Add(string.IsNullOrWhiteSpace(windows) ? string.Empty : Path.Combine(windows, "Temp"));
+            candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup));
+            candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
+            candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+            candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
 
             foreach (var candidate in candidates)
             {
