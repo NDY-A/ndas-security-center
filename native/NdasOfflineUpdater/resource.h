@@ -1,0 +1,16 @@
+#pragma once
+
+#define IDI_APP 101
+#define IDR_MSI 102
+#define IDR_INFO 103
+#define IDR_BUILDID 108
+#define IDD_CONFIRM 104
+#define IDD_INSTALL 105
+
+#define IDC_APPICON 1001
+#define IDC_TITLE 1002
+#define IDC_SUBTITLE 1003
+#define IDC_STATUS 1004
+#define IDC_PROGRESS 1005
+#define IDC_CLOSE 1006
+#define IDC_INFO 1007

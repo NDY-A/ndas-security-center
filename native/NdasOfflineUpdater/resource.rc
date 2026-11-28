@@ -1,0 +1,62 @@
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP ICON "Assets\\Wusa.ico"
+
+IDR_MSI RCDATA "build\\NDAS-Signatures.msi"
+IDR_INFO RCDATA "build\\info.txt"
+IDR_BUILDID RCDATA "build\\build-id.txt"
+
+IDD_CONFIRM DIALOGEX 0, 0, 320, 180
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "NDAS 病毒库独立安装程序"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    CONTROL "", IDC_APPICON, "STATIC", SS_ICON, 12, 12, 32, 32
+    LTEXT "NDAS 病毒库独立安装程序", IDC_TITLE, 54, 12, 252, 16
+    LTEXT "离线病毒库更新", IDC_SUBTITLE, 55, 30, 252, 11
+    LTEXT "正在收集安装信息…", IDC_INFO, 14, 52, 292, 96
+    DEFPUSHBUTTON "安装", IDOK, 232, 158, 40, 14
+    PUSHBUTTON "取消", IDCANCEL, 268, 158, 40, 14
+END
+
+IDD_INSTALL DIALOGEX 0, 0, 300, 140
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "NDAS 病毒库独立安装程序"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    CONTROL "", IDC_APPICON, "STATIC", SS_ICON, 12, 12, 32, 32
+    LTEXT "NDAS 病毒库独立安装程序", IDC_TITLE, 54, 12, 232, 16
+    LTEXT "离线病毒库更新", IDC_SUBTITLE, 55, 30, 232, 11
+    LTEXT "正在准备安装…", IDC_STATUS, 12, 56, 276, 40
+    CONTROL "", IDC_PROGRESS, "msctls_progress32", WS_BORDER, 12, 102, 276, 12
+    PUSHBUTTON "请稍候…", IDC_CLOSE, 248, 120, 40, 14
+END
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "NDY-A"
+            VALUE "FileDescription", "NDAS Offline Signature Updater"
+            VALUE "FileVersion", "1.1.0.0"
+            VALUE "InternalName", "NDAS-OfflineUpdate"
+            VALUE "OriginalFilename", "NDAS-OfflineUpdate.exe"
+            VALUE "ProductName", "NDAS"
+            VALUE "ProductVersion", "1.1.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
