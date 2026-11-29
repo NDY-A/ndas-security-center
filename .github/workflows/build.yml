@@ -30,7 +30,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           $zip = Join-Path $env:RUNNER_TEMP 'onnxruntime.zip'
           Invoke-WebRequest -UseBasicParsing -Uri `
-            'https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-win-x64-1.22.0.zip' `
+            'https://github.com/NDY-A/ndas-security-center/releases/download/ci-assets/onnxruntime-win-x64-1.22.0.zip' `
             -OutFile $zip
           Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
           Get-ChildItem -LiteralPath $dest | Select-Object Name
