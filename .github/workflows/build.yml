@@ -22,6 +22,22 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~\.nuget\packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Cache sandbox runtime
+        uses: actions/cache@v4
+        with:
+          path: dist\sandbox
+          key: sandbox-${{ runner.os }}-${{ hashFiles('installer/prepare-sandbox.ps1') }}
+          restore-keys: |
+            sandbox-${{ runner.os }}-
+
       - name: Download onnxruntime vendor
         shell: pwsh
         run: |
