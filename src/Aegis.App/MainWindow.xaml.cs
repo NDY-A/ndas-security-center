@@ -2,10 +2,13 @@ using System.Runtime.InteropServices;
 using Aegis.App.Services;
 using Aegis.App.Views;
 using Aegis.Core.Infrastructure;
+using Aegis.Core.Models;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
+using Windows.Storage;
 
 namespace Aegis.App;
 
@@ -34,6 +37,86 @@ public sealed partial class MainWindow : Window
         TrySetIcon();
         InitializeTrayIcon();
         Closed += OnClosed;
+    }
+
+    private void RootGrid_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            if (e.DragUIOverride is { } overlay)
+            {
+                overlay.Caption = "拖放到这里开始扫描";
+                overlay.IsCaptionVisible = true;
+            }
+
+            return;
+        }
+
+        e.AcceptedOperation = DataPackageOperation.None;
+    }
+
+    private async void RootGrid_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+
+        IReadOnlyList<IStorageItem> items;
+        try
+        {
+            items = await e.DataView.GetStorageItemsAsync();
+        }
+        catch
+        {
+            return;
+        }
+
+        var paths = items
+            .Select(item => item.Path)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        if (!App.Services.IsInitialized)
+        {
+            ShowGlobalMessage(InfoBarSeverity.Warning, "尚未就绪",
+                App.Services.InitializationError ?? "安全引擎正在初始化，请稍后再拖入。");
+            return;
+        }
+
+        var started = 0;
+        var failed = new List<string>();
+        foreach (var path in paths)
+        {
+            try
+            {
+                App.Services.StartScan(ScanProfileKind.Custom, path);
+                started++;
+            }
+            catch
+            {
+                failed.Add(Path.GetFileName(path));
+            }
+        }
+
+        if (started > 0)
+        {
+            NavigateTo("scan");
+            ShowGlobalMessage(InfoBarSeverity.Informational, "已开始扫描",
+                $"拖入的 {started} 个目标已加入扫描队列。");
+        }
+
+        if (failed.Count > 0)
+        {
+            ShowGlobalMessage(InfoBarSeverity.Warning, "部分目标未加入扫描",
+                string.Join("、", failed.Take(5)));
+        }
     }
 
     private void Nav_Loaded(object sender, RoutedEventArgs e)

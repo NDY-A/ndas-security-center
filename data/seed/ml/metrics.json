@@ -1,74 +1,74 @@
 {
-  "samples": 1414,
-  "train_samples": 1132,
-  "val_samples": 282,
+  "samples": 1424,
+  "train_samples": 1140,
+  "val_samples": 284,
   "features": 109,
-  "best_iteration": 47,
-  "val_auc": 1.0,
-  "val_accuracy_at_0.5": 0.9964539007092199,
+  "best_iteration": 89,
+  "val_auc": 0.9999297506146821,
+  "val_accuracy_at_0.5": 0.9859154929577465,
   "val_tpr_at_fpr_1pct": 1.0,
-  "threshold_fpr_1pct": 0.48939939615025363,
+  "threshold_fpr_1pct": 0.28581226111996183,
   "top_features": [
     [
       "hist_e0_ef",
-      7955.022000730038
-    ],
-    [
-      "pdb_path_present",
-      1877.8702574968338
-    ],
-    [
-      "max_section_entropy",
-      1071.8868572711945
+      7353.871592253447
     ],
     [
       "hist_b0_bf",
-      890.8419053554535
+      1624.5409436821938
     ],
     [
       "url_count",
-      704.3975362181664
-    ],
-    [
-      "entry_section_entropy",
-      505.95497584342957
-    ],
-    [
-      "machine_amd64",
-      488.9315986633301
-    ],
-    [
-      "has_checksum",
-      385.78470039367676
-    ],
-    [
-      "suspicious_keyword_count",
-      287.1104373931885
+      761.1484499275684
     ],
     [
       "dll_nonstandard",
-      270.1790397763252
+      742.4190799295902
     ],
     [
-      "ascii_string_count_log",
-      261.62346804142
+      "entry_section_entropy",
+      742.0054300129414
     ],
     [
-      "zero_byte_ratio",
-      241.9312379360199
+      "suspicious_keyword_count",
+      684.3138551712036
+    ],
+    [
+      "pdb_path_present",
+      628.6017895936966
     ],
     [
       "subsystem_cui",
-      238.3259983062744
+      523.7920165061951
     ],
     [
-      "embedded_pe_headers",
-      237.8164529800415
+      "machine_amd64",
+      453.90442752838135
     ],
     [
-      "kw_http",
-      144.05360221862793
+      "file_entropy",
+      442.69467870891094
+    ],
+    [
+      "timestamp_anomalous",
+      364.0873956680298
+    ],
+    [
+      "has_checksum",
+      362.5704183578491
+    ],
+    [
+      "ascii_string_count_log",
+      311.63083665445447
+    ],
+    [
+      "wide_string_count_log",
+      305.4459411203861
+    ],
+    [
+      "max_section_entropy",
+      254.76251855492592
     ]
   ],
-  "onnx": "ok max_diff=5.66356e-08 size=0.03MB"
+  "onnx": "ok max_diff=5.31354e-08 size=0.07MB"
 }

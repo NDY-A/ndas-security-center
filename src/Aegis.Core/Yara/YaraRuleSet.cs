@@ -809,8 +809,14 @@ internal sealed class AcAutomaton
     private readonly List<int> _outputNext = new();
     private int[] _failure = Array.Empty<int>();
     private int[] _outputLink = Array.Empty<int>();
-    private int[]? _goto;
-    private ushort[]? _gotoShort;
+    // Compressed AC transitions: a 256-bit presence bitmap per node plus a CSR
+    // array holding only the real Trie edges. The previous dense
+    // int/ushort[node * 256] table also materialized fail-state copies and cost
+    // ~258MB for a single 264k-node shard.
+    private ulong[] _edgeBits = Array.Empty<ulong>();
+    private int[] _edgeOffsets = Array.Empty<int>();
+    private byte[] _edgeKeys = Array.Empty<byte>();
+    private int[] _edgeValues = Array.Empty<int>();
     private bool _built;
 
     public bool HasPatterns => _outputString.Count > 0;
@@ -906,65 +912,49 @@ internal sealed class AcAutomaton
             }
         }
 
-        var denseQueue = new Queue<int>();
-        for (var edge = _firstEdge[0]; edge >= 0; edge = _edgeNext[edge])
+        var edgeCount = _edgeCharacter.Count;
+        var entries = new (int Node, byte Char, int Target)[edgeCount];
+        var usable = 0;
+        for (var node = 0; node < count; node++)
         {
-            denseQueue.Enqueue(_edgeTarget[edge]);
+            for (var edge = _firstEdge[node]; edge >= 0; edge = _edgeNext[edge])
+            {
+                var character = _edgeCharacter[edge];
+                if (character > byte.MaxValue)
+                {
+                    // The scanner maps characters through a 0-255 bitmap; wider
+                    // characters simply fall back along the failure chain.
+                    continue;
+                }
+
+                entries[usable++] = (node, (byte)character, _edgeTarget[edge]);
+            }
         }
 
-        if (count <= ushort.MaxValue)
+        Array.Sort(entries, 0, usable);
+        _edgeOffsets = new int[count + 1];
+        for (var index = 0; index < usable; index++)
         {
-            var table = new ushort[count * 256];
-            for (var edge = _firstEdge[0]; edge >= 0; edge = _edgeNext[edge])
-            {
-                table[_edgeCharacter[edge]] = (ushort)_edgeTarget[edge];
-            }
-
-            while (denseQueue.Count > 0)
-            {
-                var node = denseQueue.Dequeue();
-                var row = node * 256;
-                var failRow = _failure[node] * 256;
-                Array.Copy(table, failRow, table, row, 256);
-                for (var edge = _firstEdge[node]; edge >= 0; edge = _edgeNext[edge])
-                {
-                    table[row + _edgeCharacter[edge]] = (ushort)_edgeTarget[edge];
-                }
-
-                for (var edge = _firstEdge[node]; edge >= 0; edge = _edgeNext[edge])
-                {
-                    denseQueue.Enqueue(_edgeTarget[edge]);
-                }
-            }
-
-            _gotoShort = table;
+            _edgeOffsets[entries[index].Node + 1]++;
         }
-        else
+
+        for (var node = 1; node <= count; node++)
         {
-            var table = new int[count * 256];
-            for (var edge = _firstEdge[0]; edge >= 0; edge = _edgeNext[edge])
-            {
-                table[_edgeCharacter[edge]] = _edgeTarget[edge];
-            }
+            _edgeOffsets[node] += _edgeOffsets[node - 1];
+        }
 
-            while (denseQueue.Count > 0)
-            {
-                var node = denseQueue.Dequeue();
-                var row = node * 256;
-                var failRow = _failure[node] * 256;
-                Array.Copy(table, failRow, table, row, 256);
-                for (var edge = _firstEdge[node]; edge >= 0; edge = _edgeNext[edge])
-                {
-                    table[row + _edgeCharacter[edge]] = _edgeTarget[edge];
-                }
-
-                for (var edge = _firstEdge[node]; edge >= 0; edge = _edgeNext[edge])
-                {
-                    denseQueue.Enqueue(_edgeTarget[edge]);
-                }
-            }
-
-            _goto = table;
+        _edgeKeys = new byte[usable];
+        _edgeValues = new int[usable];
+        _edgeBits = new ulong[count * 4];
+        var cursors = new int[count];
+        Array.Copy(_edgeOffsets, cursors, count);
+        for (var index = 0; index < usable; index++)
+        {
+            var entry = entries[index];
+            var position = cursors[entry.Node]++;
+            _edgeKeys[position] = entry.Char;
+            _edgeValues[position] = entry.Target;
+            _edgeBits[(entry.Node << 2) + (entry.Char >> 6)] |= 1UL << (entry.Char & 63);
         }
 
         _built = true;
@@ -986,6 +976,48 @@ internal sealed class AcAutomaton
         return -1;
     }
 
+    private int NextState(int node, char character)
+    {
+        while (true)
+        {
+            if (character <= byte.MaxValue)
+            {
+                var bits = _edgeBits[(node << 2) + (character >> 6)];
+                var mask = 1UL << (character & 63);
+                if ((bits & mask) != 0)
+                {
+                    var key = (byte)character;
+                    var lo = _edgeOffsets[node];
+                    var hi = _edgeOffsets[node + 1] - 1;
+                    while (lo <= hi)
+                    {
+                        var mid = (lo + hi) >> 1;
+                        if (_edgeKeys[mid] == key)
+                        {
+                            return _edgeValues[mid];
+                        }
+
+                        if (_edgeKeys[mid] < key)
+                        {
+                            lo = mid + 1;
+                        }
+                        else
+                        {
+                            hi = mid - 1;
+                        }
+                    }
+                }
+            }
+
+            if (node == 0)
+            {
+                return 0;
+            }
+
+            node = _failure[node];
+        }
+    }
+
     public void Scan(string text, YaraRuleSet.YaraScanState state)
     {
         if (!_built || !HasPatterns)
@@ -994,13 +1026,9 @@ internal sealed class AcAutomaton
         }
 
         var node = 0;
-        var table = _gotoShort;
-        var wideTable = _goto;
         for (var index = 0; index < text.Length; index++)
         {
-            node = table is not null
-                ? table[(node << 8) | text[index]]
-                : wideTable![(node << 8) | text[index]];
+            node = NextState(node, text[index]);
 
             for (var outputNode = node; outputNode != -1; outputNode = _outputLink[outputNode])
             {

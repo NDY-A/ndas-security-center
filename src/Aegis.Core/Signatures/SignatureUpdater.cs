@@ -396,6 +396,27 @@ public sealed class SignatureUpdater
             }
         }
 
+        // ML models ship with the signature store so they can be refreshed from
+        // the cloud without rebuilding the MSI. Both files are optional.
+        foreach (var (relativePath, maxBytes) in new[]
+                 {
+                     ("ml/pe-ml.onnx", 64L * 1024 * 1024),
+                     ("ml/metrics.json", 4L * 1024 * 1024)
+                 })
+        {
+            try
+            {
+                files[relativePath] = await FetchAsync(relativePath, maxBytes).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                if (!exception.Message.Contains("404", StringComparison.Ordinal))
+                {
+                    warnings.Add($"{source.Name} 未提供 {relativePath}：{SafeMessage(exception)}");
+                }
+            }
+        }
+
         try
         {
             var versionPath = await FetchAsync(VersionFileName, MaxSignatureFileBytes).ConfigureAwait(false);

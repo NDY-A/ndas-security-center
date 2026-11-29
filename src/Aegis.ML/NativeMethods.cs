@@ -13,6 +13,9 @@ internal static class NativeMethods
     internal static extern int AegisMlLoadModel(string modelPath);
 
     [DllImport(DllName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
+    internal static extern void AegisMlUnloadModel();
+
+    [DllImport(DllName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
     internal static extern int AegisMlScoreFile(string path, out float maliciousProbability);
 
     [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]

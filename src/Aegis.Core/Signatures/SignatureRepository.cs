@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Aegis.Core.Infrastructure;
 using Aegis.Core.Yara;
+using Aegis.ML;
 
 namespace Aegis.Core.Signatures;
 
@@ -316,6 +317,8 @@ public sealed class SignatureRepository
             }
         }
 
+        ConfigureMlModels(directory);
+
         return new SignatureSnapshot
         {
             Version = string.IsNullOrWhiteSpace(manifest.Version) ? "unknown" : manifest.Version,
@@ -381,6 +384,19 @@ public sealed class SignatureRepository
         }
 
         return names;
+    }
+
+    private static void ConfigureMlModels(string directory)
+    {
+        try
+        {
+            MlEngine.SetModelPath(Path.Combine(directory, "ml", "pe-ml.onnx"));
+            ScriptEngine.SetModelPath(Path.Combine(directory, "ml", "script-ngram.json"));
+        }
+        catch
+        {
+            // Model overrides are best-effort; engines fall back to bundled models.
+        }
     }
 
     private static FileStream OpenRead(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read,

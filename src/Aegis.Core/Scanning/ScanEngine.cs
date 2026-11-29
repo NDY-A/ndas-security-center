@@ -102,6 +102,11 @@ public sealed class ScanEngine
                                 continue;
                             }
 
+                            if (request.Profile == ScanProfileKind.Quick && !TempScanDepth.IsWithinDepth(file))
+                            {
+                                continue;
+                            }
+
                             await channel.Writer.WriteAsync(file, cancellationToken).ConfigureAwait(false);
                         }
                     }
@@ -295,22 +300,20 @@ public sealed class ScanEngine
             var usersRoot = Path.Combine(
                 Path.GetPathRoot(windows) ?? "C:\\", "Users");
             var candidates = new List<string>();
+            // 桌面/下载可能被重定向到其它盘（例如 E:\桌面、E:\下载），必须始终包含。
+            candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
+            if (Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) is { Length: > 0 } local)
+            {
+                candidates.Add(Path.Combine(local, "Temp"));
+            }
+
+            candidates.Add(Path.GetTempPath());
+            candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.Startup));
             if (Directory.Exists(usersRoot))
             {
-                // 整个用户目录（含桌面、下载、Temp、启动文件夹和所有用户的资料）。
+                // 整个用户目录（含所有用户的资料）。
                 candidates.Add(usersRoot);
-            }
-            else
-            {
-                candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-                candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
-                if (Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) is { Length: > 0 } local)
-                {
-                    candidates.Add(Path.Combine(local, "Temp"));
-                }
-
-                candidates.Add(Path.GetTempPath());
-                candidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.Startup));
             }
 
             candidates.Add(string.IsNullOrWhiteSpace(windows) ? string.Empty : Path.Combine(windows, "Temp"));

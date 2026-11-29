@@ -6,6 +6,7 @@ public static class MlEngine
     private static bool _attempted;
     private static bool _available;
     private static string _status = "尚未初始化";
+    private static string? _modelOverride;
 
     public static string Status
     {
@@ -40,6 +41,40 @@ public static class MlEngine
                 EnsureInitializedLocked();
                 return _available ? NativeMethods.ModelVersion() : string.Empty;
             }
+        }
+    }
+
+    /// <summary>
+    /// Prefers a model shipped with the downloaded signature store; passing a
+    /// missing path (or null) falls back to the models bundled with the app.
+    /// Unloads the current native model so the next score reloads the new one.
+    /// </summary>
+    public static void SetModelPath(string? path)
+    {
+        lock (Sync)
+        {
+            var normalized = !string.IsNullOrWhiteSpace(path) && File.Exists(path) ? path : null;
+            if (string.Equals(_modelOverride, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _modelOverride = normalized;
+            if (_available)
+            {
+                try
+                {
+                    NativeMethods.AegisMlUnloadModel();
+                }
+                catch
+                {
+                    // Best-effort unload; initialization will reload the model.
+                }
+            }
+
+            _available = false;
+            _attempted = false;
+            _status = "尚未初始化";
         }
     }
 
@@ -116,6 +151,11 @@ public static class MlEngine
 
     private static string? ResolveModelPath()
     {
+        if (!string.IsNullOrWhiteSpace(_modelOverride) && File.Exists(_modelOverride))
+        {
+            return _modelOverride;
+        }
+
         var baseDirectory = AppContext.BaseDirectory;
         string[] candidates =
         {

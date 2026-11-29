@@ -65,32 +65,38 @@ public sealed class RealtimeFileMonitor : IDisposable
 
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usersRoot = Path.Combine(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\", "Users");
-        var usersRootWatched = Directory.Exists(usersRoot);
-        if (usersRootWatched)
+        if (Directory.Exists(usersRoot))
         {
-            // 监控整个 C:\Users（所有用户、所有子目录），Desktop/Downloads 不再单独监控以免重复事件。
+            // 监控整个 C:\Users（所有用户、所有子目录；公用用户 Public 也在其中）。
             targets.Add(usersRoot);
         }
 
-        if (!usersRootWatched)
+        // 公共数据目录：落盘文件同样做实时扫描（NDAS 自身数据与 WscGuard 已在
+        // 服务端 ShouldScan 的排除列表中，不会自激）。
+        var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        if (!string.IsNullOrWhiteSpace(programData))
         {
-            foreach (var profile in UserProfileResolver.Resolve())
+            AddIfExists(targets, programData);
+        }
+
+        // 桌面/下载可能被重定向到其它盘（例如 E:\桌面、E:\下载），必须继续监控；
+        // 早期把监控范围换成 C:\Users 时漏掉了重定向目录，导致落在 E: 的文件不检测。
+        foreach (var profile in UserProfileResolver.Resolve())
+        {
+            if (!string.IsNullOrWhiteSpace(profile.Desktop))
             {
-                if (!string.IsNullOrWhiteSpace(profile.Desktop))
-                {
-                    targets.Add(profile.Desktop);
-                }
+                AddIfExists(targets, profile.Desktop);
+            }
 
-                if (!string.IsNullOrWhiteSpace(profile.Downloads))
-                {
-                    targets.Add(profile.Downloads);
-                }
+            if (!string.IsNullOrWhiteSpace(profile.Downloads))
+            {
+                AddIfExists(targets, profile.Downloads);
+            }
 
-                if (!string.IsNullOrWhiteSpace(profile.ProfilePath))
-                {
-                    AddIfExists(targets, Path.Combine(profile.ProfilePath, "Desktop"));
-                    AddIfExists(targets, Path.Combine(profile.ProfilePath, "Downloads"));
-                }
+            if (!string.IsNullOrWhiteSpace(profile.ProfilePath))
+            {
+                AddIfExists(targets, Path.Combine(profile.ProfilePath, "Desktop"));
+                AddIfExists(targets, Path.Combine(profile.ProfilePath, "Downloads"));
             }
         }
 

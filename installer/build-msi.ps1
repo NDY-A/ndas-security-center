@@ -1,7 +1,7 @@
-param(
+﻿param(
     [string]$Configuration = 'Release',
-    [string]$Version = '0.0.17.0',
-    [string]$DisplayVersion = 'rs_p0.0.17.0a',
+    [string]$Version = '0.1.0.0',
+    [string]$DisplayVersion = '0.1.0.0-LTSC',
     [string]$PublishFolderName = 'publish',
     [switch]$SkipSandboxPrepare,
     [switch]$SkipAgentPrepare,
@@ -101,6 +101,7 @@ $licenseRtf = Join-Path $installerDir 'license.rtf'
 
 wix build (Join-Path $installerDir 'NDAS.wxs') `
     -arch x64 -ext WixToolset.UI.wixext `
+    -loc (Join-Path $installerDir 'WixUI_zh-CN.wxl') `
     -d "Version=$Version" `
     -d "PublishDir=$publishDir" `
     -d "ServicePublishDir=$servicePublishDir" `

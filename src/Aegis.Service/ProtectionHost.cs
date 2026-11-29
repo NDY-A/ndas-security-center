@@ -925,8 +925,11 @@ public sealed partial class ProtectionHost : IDisposable
         _recentScans[path] = now;
         if (AgentRoutingEnabled)
         {
+            // The decision agent gets the event for investigation, but the local
+            // realtime scan must still run: the agent is a slow, best-effort
+            // component and previously its failures silently disabled realtime
+            // detection of newly landed files.
             RouteFileEvent(path, processId, processStartTime, "realtime");
-            return;
         }
 
         _queue?.Writer.TryWrite(new ScanWorkItem(path, processId, processStartTime));
@@ -937,6 +940,12 @@ public sealed partial class ProtectionHost : IDisposable
         try
         {
             if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            // Temp trees are only scanned at the root and two levels below it.
+            if (!TempScanDepth.IsWithinDepth(path))
             {
                 return false;
             }

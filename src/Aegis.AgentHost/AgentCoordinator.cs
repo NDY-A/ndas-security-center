@@ -36,7 +36,9 @@ public sealed class AgentCoordinator : IAsyncDisposable
     private static readonly TimeSpan StableResetAfter = TimeSpan.FromMinutes(5);
     // The daemon loads the 300M ONNX model before its first heartbeat; allow
     // slower machines and first-read AV scans some headroom.
-    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(25);
+    // The embedded model can take far longer to load when the machine is busy
+    // (installs, builds); a tight window caused spurious "agent failed" storms.
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(AgentProtocol.HeartbeatTimeoutSeconds);
 
     private readonly AgentComponentInfo _component;

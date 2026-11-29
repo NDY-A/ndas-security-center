@@ -26,6 +26,7 @@ public static class ScriptEngine
     private static string _status = "尚未初始化";
     private static string _version = string.Empty;
     private static TreeNode[] _trees = Array.Empty<TreeNode>();
+    private static string? _modelOverride;
 
     public static string Status
     {
@@ -96,6 +97,26 @@ public static class ScriptEngine
         }
     }
 
+    /// <summary>Prefers the script model shipped with the downloaded signature store.</summary>
+    public static void SetModelPath(string? path)
+    {
+        lock (Sync)
+        {
+            var normalized = !string.IsNullOrWhiteSpace(path) && File.Exists(path) ? path : null;
+            if (string.Equals(_modelOverride, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _modelOverride = normalized;
+            _trees = Array.Empty<TreeNode>();
+            _version = string.Empty;
+            _available = false;
+            _attempted = false;
+            _status = "尚未初始化";
+        }
+    }
+
     private static void EnsureInitializedLocked()
     {
         if (_attempted)
@@ -133,6 +154,11 @@ public static class ScriptEngine
 
     private static string? ResolveModelPath()
     {
+        if (!string.IsNullOrWhiteSpace(_modelOverride) && File.Exists(_modelOverride))
+        {
+            return _modelOverride;
+        }
+
         var baseDirectory = AppContext.BaseDirectory;
         string[] candidates =
         {
