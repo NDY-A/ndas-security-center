@@ -10,10 +10,20 @@ permissions:
   contents: read
 
 jobs:
-  noagent:
-    name: Build noagent MSI
+  build:
+    name: Build ${{ matrix.variant }} MSI
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: noagent
+            artifact: ndas-noagent-msi
+            pattern: dist/NDAS-*-noagent-win-x64.msi
+          - variant: full
+            artifact: ndas-full-msi
+            pattern: dist/NDAS-*-win-x64.msi
 
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +61,23 @@ jobs:
           Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
           Get-ChildItem -LiteralPath $dest | Select-Object Name
 
+      - name: Download agent model
+        if: matrix.variant == 'full'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $agentDir = Join-Path $env:GITHUB_WORKSPACE 'tools\security-agent'
+          New-Item -ItemType Directory -Force -Path $agentDir | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri `
+            'https://github.com/NDY-A/ndas-security-center/releases/download/ci-assets/agent-model.onnx' `
+            -OutFile (Join-Path $agentDir 'agent-model.onnx')
+          $scriptDir = Join-Path $env:GITHUB_WORKSPACE 'ml\model\script-ngram'
+          New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri `
+            'https://github.com/NDY-A/ndas-security-center/releases/download/ci-assets/script-ngram.onnx' `
+            -OutFile (Join-Path $scriptDir 'script-ngram.onnx')
+          Get-Item (Join-Path $agentDir 'agent-model.onnx') | Select-Object Name, Length
+
       - name: Install WiX
         shell: pwsh
         run: |
@@ -63,9 +90,16 @@ jobs:
           ./installer/prepare-sandbox.ps1 -OutputDir 'dist/sandbox'
 
       - name: Build noagent MSI
+        if: matrix.variant == 'noagent'
         shell: pwsh
         run: |
           ./installer/build-msi.ps1 -WithoutAgent
+
+      - name: Build full MSI
+        if: matrix.variant == 'full'
+        shell: pwsh
+        run: |
+          ./installer/build-msi.ps1
 
       - name: Show artifacts
         shell: pwsh
@@ -83,8 +117,8 @@ jobs:
       #     artifact-configuration-slug: msi
       - uses: actions/upload-artifact@v4
         with:
-          name: ndas-noagent-msi
+          name: ${{ matrix.artifact }}
           if-no-files-found: error
           path: |
-            dist/NDAS-*-noagent-win-x64.msi
+            ${{ matrix.pattern }}
             dist/build-*.log
