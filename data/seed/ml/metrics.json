@@ -1,74 +1,77 @@
 {
-  "samples": 1424,
-  "train_samples": 1140,
-  "val_samples": 284,
+  "samples": 1428,
+  "train_samples": 1143,
+  "val_samples": 285,
   "features": 109,
-  "best_iteration": 89,
-  "val_auc": 0.9999297506146821,
-  "val_accuracy_at_0.5": 0.9859154929577465,
-  "val_tpr_at_fpr_1pct": 1.0,
-  "threshold_fpr_1pct": 0.28581226111996183,
+  "best_iteration": 155,
+  "val_auc": 0.9902449149024491,
+  "val_accuracy_at_0.5": 0.9894736842105263,
+  "val_tpr_at_fpr_1pct": 0.9696969696969697,
+  "threshold_fpr_1pct": 0.2909846266028028,
+  "val_prob_positive_p90": 0.9991418783577738,
+  "val_prob_positive_max": 0.9991953825606916,
+  "val_prob_negative_p99": 0.17864989006112814,
   "top_features": [
     [
       "hist_e0_ef",
-      7353.871592253447
-    ],
-    [
-      "hist_b0_bf",
-      1624.5409436821938
-    ],
-    [
-      "url_count",
-      761.1484499275684
-    ],
-    [
-      "dll_nonstandard",
-      742.4190799295902
-    ],
-    [
-      "entry_section_entropy",
-      742.0054300129414
-    ],
-    [
-      "suspicious_keyword_count",
-      684.3138551712036
+      6399.412048773374
     ],
     [
       "pdb_path_present",
-      628.6017895936966
-    ],
-    [
-      "subsystem_cui",
-      523.7920165061951
+      1849.483259320259
     ],
     [
       "machine_amd64",
-      453.90442752838135
+      1402.1302803754807
+    ],
+    [
+      "url_count",
+      1192.2315131943615
+    ],
+    [
+      "dll_nonstandard",
+      855.8022501207888
     ],
     [
       "file_entropy",
-      442.69467870891094
+      757.8398598348722
     ],
     [
-      "timestamp_anomalous",
-      364.0873956680298
+      "subsystem_cui",
+      554.4640586227179
     ],
     [
       "has_checksum",
-      362.5704183578491
+      526.1022974587977
+    ],
+    [
+      "debug_directory_present",
+      469.6296397447586
+    ],
+    [
+      "entry_section_entropy",
+      384.6635169638321
     ],
     [
       "ascii_string_count_log",
-      311.63083665445447
+      383.85552719421685
+    ],
+    [
+      "suspicious_keyword_count",
+      342.2798537686467
     ],
     [
       "wide_string_count_log",
-      305.4459411203861
+      293.38970227725804
     ],
     [
-      "max_section_entropy",
-      254.76251855492592
+      "timestamp_anomalous",
+      280.2225777208805
+    ],
+    [
+      "zero_byte_ratio",
+      278.3943694755435
     ]
   ],
-  "onnx": "ok max_diff=5.31354e-08 size=0.07MB"
+  "onnx": "ok max_diff=6.26691e-08 size=0.12MB"
 }

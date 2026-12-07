@@ -124,7 +124,8 @@ def main():
 
     params = {
         "objective": "binary",
-        "metric": "auc",
+        # logloss 作为第一指标驱动早停：AUC 是排序指标，早早饱和后停止会压扁概率输出
+        "metric": ["binary_logloss", "auc"],
         "learning_rate": 0.05,
         "num_leaves": 63,
         "min_data_in_leaf": 20,
@@ -140,9 +141,10 @@ def main():
     booster = lgb.train(
         params,
         dtrain,
-        num_boost_round=1000,
+        num_boost_round=2000,
         valid_sets=[dval],
-        callbacks=[lgb.early_stopping(60, verbose=False), lgb.log_evaluation(100)],
+        # 只盯 logloss：AUC 是排序指标，早早饱和后触发早停会把概率压扁在 0.7x
+        callbacks=[lgb.early_stopping(200, first_metric_only=True, verbose=False), lgb.log_evaluation(100)],
     )
 
     val_scores = booster.predict(x[val_idx].astype(np.float64))
@@ -170,7 +172,7 @@ def main():
 
         initial_types = [("input", FloatTensorType([None, len(names)]))]
         onnx_model = convert_lightgbm(
-            booster, initial_types=initial_types, zipmap=False
+            booster, initial_types=initial_types, zipmap=False, target_opset=15
         )
         onnx.save(onnx_model, onnx_path)
         sess = ort.InferenceSession(onnx_path)
@@ -200,6 +202,9 @@ def main():
         "val_accuracy_at_0.5": acc,
         "val_tpr_at_fpr_1pct": tpr_fpr1,
         "threshold_fpr_1pct": threshold_fpr1,
+        "val_prob_positive_p90": float(np.percentile(val_scores[val_y == 1], 90)) if (val_y == 1).any() else None,
+        "val_prob_positive_max": float(val_scores[val_y == 1].max()) if (val_y == 1).any() else None,
+        "val_prob_negative_p99": float(np.percentile(val_scores[val_y == 0], 99)) if (val_y == 0).any() else None,
         "top_features": top,
         "onnx": onnx_status,
     }

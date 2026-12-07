@@ -319,7 +319,20 @@ public sealed class AegisScanner
             });
         }
 
-        if (probability >= 0.88f)
+        if (probability >= 0.90f)
+        {
+            detections.Add(new Detection
+            {
+                RuleId = "ML.PE.Model",
+                Name = "ML:PE/Model.Malicious",
+                Description = $"PE 静态特征机器学习模型判定为恶意（恶意概率 {probability:P1}）。高置信度 ML 结果直接判定恶意，不再参考启发式/YARA 分数。",
+                Score = 100,
+                Severity = ThreatSeverity.Critical,
+                Source = DetectionSource.MachineLearning,
+                Evidence = $"p={probability:F4} model={MlEngine.ModelVersion}"
+            });
+        }
+        else if (probability >= 0.88f)
         {
             detections.Add(new Detection
             {

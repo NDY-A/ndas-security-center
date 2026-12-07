@@ -221,10 +221,22 @@ public static class PortableExecutableAnalyzer
                     RuleId = "Heur.PE.SignatureMismatch",
                     Name = "Heur:PE/SignatureMismatch",
                     Description = "文件带有数字签名但签名校验失败（内容被修改、签名被截取或盗用），常见于白加黑宿主劫持/补丁加载器。",
-                    Score = 60,
+                    Score = 40,
                     Severity = ThreatSeverity.Medium,
                     Source = DetectionSource.Heuristic,
                     Evidence = authenticode.Subject
+                });
+            }
+            else if (authenticode.State == AuthenticodeState.None)
+            {
+                findings.Add(new Detection
+                {
+                    RuleId = "Heur.PE.Unsigned",
+                    Name = "Heur:PE/Unsigned",
+                    Description = "PE 文件没有数字签名。",
+                    Score = 10,
+                    Severity = ThreatSeverity.Low,
+                    Source = DetectionSource.Heuristic
                 });
             }
 
