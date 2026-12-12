@@ -183,3 +183,26 @@
 4. 产品 JSON 已重导出 `data/seed/ml/script-ngram.json`（version 2026-12-12，121 trees，947KB）；security-agent 读取的 `ml/model/script-ngram/script-ngram.onnx` 已同步。新增评估小工具 `ml/train/eval_local_scripts.py`（对任意脚本打 ONNX 分）。
 
 需要对方：PE 链路完全未动（pe-ml.onnx 109-vs-113 的发布纪律不变）。local-malware/ 后续可继续投喂恶意脚本。注意本机装机 NDAS 用的脚本模型随安装目录打包，需 MSI 更新或 agent 侧热替换才能吃到新模型。
+
+---
+
+**2026-12-12 22:35 —— 主会话（Claude Code）· 新银狐 dingtalk 样本入 PE 语料 + 服务 DLL 事故**
+
+做了：
+1. 新样本入料：`ml/data/malware-silverfox-dingtalk-20261212.csv`（1 行 × 115 列，label=1；样本副本 `ml/data/silverfox-dingtalk-20261212/dingtalk_downloader.exe`，加密原包 `E:\下载\dingtalk_downloader.zip` password=infected）。113 维提取正常（0 skipped），生产 113 v3 模型对它 **P(mal)=1.0**。
+2. **运维事故（已修，会复发请注意）**：`C:\Program Files\NDAS\Service\AegisMl.dll` 停在 11-13 的 109 版——12-11 热换 AegisMl.dll 只换到了 App 根目录，**NDASService 子目录漏换** → 服务加载 113 v3 模型推理失败静默降级（实时 PE ML 实际瘫痪，样本落盘只报 Unsigned 10）。已替换为 12-11 版 (232,960B) 并重启服务，备份 `Service\AegisMl.dll.bak-109-20261212`。**以后热换 AegisMl.dll：根目录 + Service 两处都要，换后验证服务侧 ML 状态（IPC status / 投放测试）。**
+3. 测试提示：本机 Defender 对这类样本做读取拦截/秒删（云保护），宿主上做动态验证会被抢跑（NDAS 扫描到时文件已删，agent.log 见 E_SCAN_FAILED）；建议动态验证在 VM 或对加密包进行。
+
+需要对方：下次 PE 重训把这条样本纳入（建议随下批一起，不为单条单独重训）。
+
+---
+
+**2026-12-12 23:10 —— 主会话（Claude Code）· 白加黑样本入 PE 语料 + 模型重训（1363 样本）**
+
+做了：
+1. 按用户方针「白加黑直接丢给 ML 训练」：dingtalk 链的 2 个 PE 全部入训——`ml/data/malware-silverfox-dingtalk-20261212.csv` 现 2 行（外层 dingtalk_downloader.exe + 马甲远控 AskLink.exe）。**通用正版组件（Launcher / WHQL 驱动 / devcon）不入训**——避免教模型杀正版 AskLink 用户；这类白件靠外层哈希与行为层。
+2. 重训：1363 样本（良 1098 / 恶 265；fp-test 与 malware-real 两个评估集不参与），val AUC 0.9997，TPR@FPR1% 98.1%，正样本 p90=0.99996（早停正常）。产物 `ml/model/pe-ml.onnx`（309KB）并自动写 `data/seed/ml`。
+3. 效果：**AskLink.exe 2.2% → 98.7%**，dingtalk_downloader.exe 99.6%。留出回归（与云上 12-11 模型同口径对比）：malware-real 7/185（持平）、fp-test 0/950 @0.90（持平；0.75 档 1 个 max 0.751，旧模型 0.500——轻微上升，可接受）。
+4. 发布：本机 current 库热替换（备份 `pe-ml.onnx.bak-20261212`）+ NDASService 重启加载；**云端 NDY-A `data/ml` 已推送（repo commit 5a53104）**。schema 仍 113 维，shim 已在线上 DLL，云推安全。
+
+需要对方：fp-test 那个 0.751 的样本如果在外部分析中确认无害，可加入 benign-hard；白加黑新家族建议继续攒样本后批量入训。

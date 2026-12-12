@@ -1,77 +1,77 @@
 {
-  "samples": 1428,
-  "train_samples": 1143,
-  "val_samples": 285,
-  "features": 109,
-  "best_iteration": 155,
-  "val_auc": 0.9902449149024491,
-  "val_accuracy_at_0.5": 0.9894736842105263,
-  "val_tpr_at_fpr_1pct": 0.9696969696969697,
-  "threshold_fpr_1pct": 0.2909846266028028,
-  "val_prob_positive_p90": 0.9991418783577738,
-  "val_prob_positive_max": 0.9991953825606916,
-  "val_prob_negative_p99": 0.17864989006112814,
+  "samples": 1363,
+  "train_samples": 1091,
+  "val_samples": 272,
+  "features": 113,
+  "best_iteration": 361,
+  "val_auc": 0.9997415352804342,
+  "val_accuracy_at_0.5": 0.9963235294117647,
+  "val_tpr_at_fpr_1pct": 0.9811320754716981,
+  "threshold_fpr_1pct": 0.09337072525962446,
+  "val_prob_positive_p90": 0.9999588342338765,
+  "val_prob_positive_max": 0.9999652486497165,
+  "val_prob_negative_p99": 0.026175868106657802,
   "top_features": [
     [
       "hist_e0_ef",
-      6399.412048773374
+      5880.486684733769
+    ],
+    [
+      "max_section_entropy",
+      2255.4714209740414
     ],
     [
       "pdb_path_present",
-      1849.483259320259
-    ],
-    [
-      "machine_amd64",
-      1402.1302803754807
+      1927.859675499145
     ],
     [
       "url_count",
-      1192.2315131943615
-    ],
-    [
-      "dll_nonstandard",
-      855.8022501207888
-    ],
-    [
-      "file_entropy",
-      757.8398598348722
-    ],
-    [
-      "subsystem_cui",
-      554.4640586227179
+      906.6993133150099
     ],
     [
       "has_checksum",
-      526.1022974587977
+      629.0326970377937
     ],
     [
-      "debug_directory_present",
-      469.6296397447586
-    ],
-    [
-      "entry_section_entropy",
-      384.6635169638321
-    ],
-    [
-      "ascii_string_count_log",
-      383.85552719421685
-    ],
-    [
-      "suspicious_keyword_count",
-      342.2798537686467
-    ],
-    [
-      "wide_string_count_log",
-      293.38970227725804
+      "has_authenticode",
+      553.5063629881479
     ],
     [
       "timestamp_anomalous",
-      280.2225777208805
+      530.7457427084446
     ],
     [
-      "zero_byte_ratio",
-      278.3943694755435
+      "ip_count",
+      520.385978454724
+    ],
+    [
+      "hist_b0_bf",
+      406.6985685972613
+    ],
+    [
+      "file_size_log",
+      379.0796434596996
+    ],
+    [
+      "entry_section_entropy",
+      355.1068508801727
+    ],
+    [
+      "dll_nonstandard",
+      252.25953973981086
+    ],
+    [
+      "ascii_string_count_log",
+      240.65468408516608
+    ],
+    [
+      "hist_20_2f",
+      237.04841938236495
+    ],
+    [
+      "hist_d0_df",
+      214.65925869438797
     ]
   ],
-  "onnx": "ok max_diff=6.26691e-08 size=0.12MB"
+  "onnx": "ok max_diff=6.22297e-08 size=0.29MB"
 }
