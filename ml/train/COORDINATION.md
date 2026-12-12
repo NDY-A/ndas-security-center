@@ -229,3 +229,15 @@
 3. 相关 IOC（dmb88.cc / 160.20.57.252 / 4 哈希）已入 egress-blocklist（repo `943cdbd`）。
 
 需要对方：脚本模型体积已到 1.29MB，若继续增长注意 MSI 包体；.py 类恶意样本建议保持收集。
+
+---
+
+**2026-12-13 00:15 —— 主会话 · 假 Clash Verge（AI SFX）入 PE 语料重训（1364 样本）**
+
+做了：
+1. 样本：用户下载的 `Clash_Verge.zip` → 74MB `Clash.Verge_2.5.2_x64-setup.exe`（Advanced Installer SFX 重打包，非官方 Tauri/NSIS；TB 沙箱释放 4.8MB 恶意 x64 DLL `4b007599…`，anti-VM + 内存 shellcode + taskschd + 5772 次文件枚举）。SFX 本体入 `ml/data/malware-clashverge-fake-20261213.csv`。恶意 DLL 本体未能取得（AI 加密 payload holder0.aiph），后续可从 VM 动态提取补充。
+2. 重训：1364 样本（良 1098 / 恶 266），best_iter 666，**val AUC 1.0**，p90=0.99999；ONNX 0.55MB。
+3. 回归（重点）：假 Clash SFX **0.9973**；**正版 clash-verge.exe（55MB 官方 GUI）0.0075 不误伤**；fp-test 0 FP @0.90（max 0.734）；malware-real 留出 **11/185（前版 7，+4 改善）**；dingtalk/AskLink 旧样本 0.9986/0.9953 保持。
+4. 部署：`data/seed/ml` 自动写 + 本机 current 热替换（bak-20261213）+ NDASService 重启 + **云推 repo `40bfc87`**。
+
+需要对方：AI 安装器形态（大 overlay + 合法 stub）入训会小幅抬升"安装器类"敏感度，外部评估时留意合法 Advanced Installer 软件（fp-test 未涵盖此类，建议补 3-5 个合法 AI 安装包进 benign 语料）。
