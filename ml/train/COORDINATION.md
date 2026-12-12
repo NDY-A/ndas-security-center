@@ -206,3 +206,15 @@
 4. 发布：本机 current 库热替换（备份 `pe-ml.onnx.bak-20261212`）+ NDASService 重启加载；**云端 NDY-A `data/ml` 已推送（repo commit 5a53104）**。schema 仍 113 维，shim 已在线上 DLL，云推安全。
 
 需要对方：fp-test 那个 0.751 的样本如果在外部分析中确认无害，可加入 benign-hard；白加黑新家族建议继续攒样本后批量入训。
+
+---
+
+**2026-12-12 23:20 —— 主会话（Claude Code）· 脚本模型降敏（用户要求）+ local-benign 良性语料机制**
+
+做了：
+1. 新机制：`ml/data/script-corpus/local-benign/`（.gitignore 内），train_script_ngram.py 与 calibrate_script_model.py 对称支持（与 local-malware 一致，支持 .ps1/.psm1/.bat/.cmd/.vbs/.js/.wsf）。
+2. 首批良性语料：AskLink 全部 10 个驱动安装/卸载 bat。原因：Win7Vhid/uninstall.bat 在 12-12 模型下仍 0.92（≥0.8 → 85 分 HighRisk 误报），其余同类 bat 0.09~0.44 偏高。注意：**旧 11-14 模型把 4 个此类 bat 判 72 Attention、1 个 85 Pua——这批误报是老模型的**，新模型已大部分自行收敛，0.92 那个靠入语料修正。
+3. 重训：pool 8455（恶 4178 / 良 4200+局部 172+10），best_iter 101，val AUC 0.9993；阈值表 0.8 档 TPR 98.4% / FPR 0.61%。效果：10 个 bat 全部 ≤0.0095（不再出分）；ClickFix stage1/2 保持 0.9977/0.9995 不变。
+4. 导出产品 JSON 790KB（101 树，version 2026-12-12，树评估≈ONNX diff 8e-08）。部署到 Program Files\NDAS\{ML,Service\ML,Seed\ml} 与 current\ml 四处（旧版备份 .bak-1114）+ NDASService 重启；App 进程内旧模型随下次启动更新。
+
+需要对方：脚本模型良性误报样本后续统一进 local-benign 重训；脚本模型无云分发通道（随 MSI 更新）。

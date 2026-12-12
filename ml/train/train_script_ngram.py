@@ -96,6 +96,15 @@ def main() -> int:
                     print(f"local-malware: {path.name}", flush=True)
 
     local_benign = []
+    local_ben_dir = CORPUS / "local-benign"
+    if local_ben_dir.is_dir():
+        for path in sorted(local_ben_dir.rglob("*")):
+            if path.suffix.lower() in {".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".js", ".wsf"}:
+                text = decode(path.read_bytes())
+                if text and text.strip():
+                    local_benign.append(text)
+                    print(f"local-benign: {path.name}", flush=True)
+
     for root in (Path(r"C:\Windows\System32\WindowsPowerShell\v1.0\Modules"),):
         for path in root.rglob("*"):
             if path.suffix.lower() in {".ps1", ".psm1"}:
