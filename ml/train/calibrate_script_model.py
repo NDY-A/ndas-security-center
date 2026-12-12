@@ -140,7 +140,7 @@ def main() -> int:
     local_mal_dir = CORPUS / "local-malware"
     if local_mal_dir.is_dir():
         for path in sorted(local_mal_dir.rglob("*")):
-            if path.suffix.lower() in {".ps1", ".psm1"}:
+            if path.suffix.lower() in {".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".js", ".wsf", ".py"}:
                 text = decode(path.read_bytes())
                 if text and text.strip():
                     local_malware.append(text)

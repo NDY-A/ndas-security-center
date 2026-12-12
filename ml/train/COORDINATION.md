@@ -218,3 +218,14 @@
 4. 导出产品 JSON 790KB（101 树，version 2026-12-12，树评估≈ONNX diff 8e-08）。部署到 Program Files\NDAS\{ML,Service\ML,Seed\ml} 与 current\ml 四处（旧版备份 .bak-1114）+ NDASService 重启；App 进程内旧模型随下次启动更新。
 
 需要对方：脚本模型良性误报样本后续统一进 local-benign 重训；脚本模型无云分发通道（随 MSI 更新）。
+
+---
+
+**2026-12-12 23:40 —— 主会话 · fakeTG nb.py 入训（脚本语料补 py 扩展）**
+
+做了：
+1. fakeTG 案例的 1KB 明文加载器 `Py/nb.py` 入 local-malware（含 Run 键持久化 + urllib2 → VirtualAlloc RWX → CFUNCTYPE 内存执行，C2 dmb88.cc）。train_script_ngram/calibrate 的 local-malware 后缀过滤对齐 local-benign（+ .bat/.cmd/.vbs/.js/.wsf/.py）。
+2. 重训：pool 8456（恶 4179），best_iter 177，val AUC 0.9991；0.8 档 TPR 98.5% / FPR 0.76%。效果：**nb.py 0.63 → 0.9999**；ClickFix 1.0 / 驱动 bat 0.0 均未回潮。产品 JSON 1.29MB / 177 树（version 2026-12-12）已部署装机四处 + 服务重启。
+3. 相关 IOC（dmb88.cc / 160.20.57.252 / 4 哈希）已入 egress-blocklist（repo `943cdbd`）。
+
+需要对方：脚本模型体积已到 1.29MB，若继续增长注意 MSI 包体；.py 类恶意样本建议保持收集。
