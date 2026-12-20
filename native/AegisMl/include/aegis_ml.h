@@ -48,6 +48,18 @@ __declspec(dllexport) int __stdcall AegisMlScoreFile(
 __declspec(dllexport) const char* __stdcall AegisMlLastError(void);
 __declspec(dllexport) const char* __stdcall AegisMlModelVersion(void);
 
+// ---- dual-engine slot API ----
+// slot 0 = legacy NDAS model (113 dims, reads the trailing legacy features of the buffer)
+// slot 1 = v4 model (2324 dims, reads the whole buffer)
+__declspec(dllexport) int __stdcall AegisMlLoadModelSlot(int slot, const wchar_t* modelPath);
+__declspec(dllexport) void __stdcall AegisMlUnloadAllModels(void);
+__declspec(dllexport) const char* __stdcall AegisMlModelVersionSlot(int slot);
+// Extract once, score both slots. Unloaded slots report -1.
+__declspec(dllexport) int __stdcall AegisMlScoreFileBoth(
+    const wchar_t* path,
+    float* slot0Probability,
+    float* slot1Probability);
+
 #ifdef __cplusplus
 }
 #endif

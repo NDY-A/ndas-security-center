@@ -1,7 +1,7 @@
-﻿param(
+param(
     [string]$Configuration = 'Release',
-    [string]$Version = '0.1.0.0',
-    [string]$DisplayVersion = '0.1.0.0-LTSC',
+    [string]$Version = '0.1.1.0',
+    [string]$DisplayVersion = '0.1.1.0-LTSC',
     [string]$PublishFolderName = 'publish',
     [switch]$SkipSandboxPrepare,
     [switch]$SkipAgentPrepare,

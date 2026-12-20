@@ -1,4 +1,5 @@
 using Aegis.Core.Models;
+using Aegis.Core.Signatures;
 
 namespace Aegis.Sandbox;
 
@@ -10,6 +11,8 @@ public sealed class SandboxOptions
     public long MinFileSizeBytes { get; init; } = 4 * 1024;
     public long MaxFileSizeBytes { get; init; } = 500L * 1024 * 1024;
     public int MaxRuntimeSeconds { get; init; } = 60;
+    public bool PreferVmSandbox { get; init; } = true;
+    public bool VmSandboxNetworking { get; init; } = true;
     public int QueueCapacity { get; init; } = 64;
     public int MaxSubmissionsPer10Minutes { get; init; } = 6;
     public TimeSpan ResultCacheTtl { get; init; } = TimeSpan.FromDays(7);
@@ -39,6 +42,15 @@ public sealed record SandboxJob(
     string StagedPath,
     string WorkDirectory,
     DateTimeOffset QueuedAt);
+
+public interface ISandboxEngine
+{
+    Task<SandboxResult> AnalyzeAsync(
+        SandboxCandidate candidate,
+        SandboxOptions options,
+        SignatureSnapshot signatures,
+        CancellationToken cancellationToken);
+}
 
 public sealed record SandboxSignal(string Category, string Detail, int Score);
 

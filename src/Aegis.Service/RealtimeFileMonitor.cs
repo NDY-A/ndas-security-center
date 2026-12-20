@@ -146,12 +146,65 @@ public sealed class RealtimeFileMonitor : IDisposable
             watcher.Created += (_, args) => OnPath(args.FullPath);
             watcher.Renamed += (_, args) => OnPath(args.FullPath);
             watcher.Changed += (_, args) => OnPath(args.FullPath);
-            watcher.Error += (_, args) => AddError("监控 " + path + " 出错：" + args.GetException().Message);
+            watcher.Error += (_, args) =>
+            {
+                AddError("监控 " + path + " 出错：" + args.GetException().Message);
+                var root = path;
+                _ = Task.Run(() => Compensate(root));
+            };
             _watchers[path] = watcher;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             AddError("无法监控 " + path + "：" + exception.Message);
+        }
+    }
+
+    // Watcher buffer overflow (or other watcher errors) can silently drop events;
+    // re-enumerate recently modified files under the affected root so nothing that
+    // landed during the gap stays unscanned.
+    private void Compensate(string root)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            var since = DateTime.UtcNow.AddMinutes(-10);
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            var queued = 0;
+            var options = new EnumerationOptions
+            {
+                IgnoreInaccessible = true,
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+            };
+            foreach (var file in Directory.EnumerateFiles(root, "*", options))
+            {
+                if (_disposed || queued >= 2000 || DateTime.UtcNow > deadline)
+                {
+                    break;
+                }
+
+                try
+                {
+                    if (File.GetLastWriteTimeUtc(file) >= since)
+                    {
+                        queued++;
+                        OnPath(file);
+                    }
+                }
+                catch
+                {
+                    // File may vanish mid-enumeration.
+                }
+            }
+        }
+        catch
+        {
+            // Compensation is best-effort.
         }
     }
 

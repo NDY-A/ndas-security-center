@@ -391,6 +391,7 @@ public sealed class SignatureRepository
         try
         {
             MlEngine.SetModelPath(Path.Combine(directory, "ml", "pe-ml.onnx"));
+            MlEngine.SetV4ModelPath(Path.Combine(directory, "ml", "pe-ml-v4.onnx"));
             ScriptEngine.SetModelPath(Path.Combine(directory, "ml", "script-ngram.json"));
         }
         catch

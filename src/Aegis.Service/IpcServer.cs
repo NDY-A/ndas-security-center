@@ -206,6 +206,36 @@ public sealed class IpcServer
                             status = _host.GetStatus();
                         }
                     }
+                    else if (request?.Command.Equals("quick-scan", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        if (!TryAuthorizeWrite(pipe, "启动快速扫描", out var authError))
+                        {
+                            status = _host.GetStatus();
+                            status.LastError = authError;
+                        }
+                        else if (!_host.StartQuickScan(out var scanError))
+                        {
+                            status = _host.GetStatus();
+                            status.LastError = scanError;
+                        }
+                        else
+                        {
+                            status = _host.GetStatus();
+                        }
+                    }
+                    else if (request?.Command.Equals("scan-cancel", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        if (!TryAuthorizeWrite(pipe, "取消扫描", out var authError))
+                        {
+                            status = _host.GetStatus();
+                            status.LastError = authError;
+                        }
+                        else
+                        {
+                            _host.CancelScan();
+                            status = _host.GetStatus();
+                        }
+                    }
                     else
                     {
                         status = _host.GetStatus();

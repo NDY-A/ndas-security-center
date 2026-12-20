@@ -25,7 +25,8 @@ public sealed class SandboxCoordinator : IDisposable
     private Task? _worker;
     private CancellationTokenSource? _cancellation;
     private SandboxCache? _cache;
-    private SandboxEngine? _engine;
+    private ISandboxEngine? _engine;
+    private ISandboxEngine? _fallbackEngine;
     private string _componentVersion = string.Empty;
     private volatile bool _available;
     private volatile bool _analyzing;
@@ -68,29 +69,56 @@ public sealed class SandboxCoordinator : IDisposable
         try
         {
             Directory.CreateDirectory(_dataRoot);
-            var component = SpeakeasyLocator.Locate();
-            _componentVersion = component.EngineVersion;
-            _available = component.Available;
+            var options = _options();
             _cache = new SandboxCache(Path.Combine(_dataRoot, "cache.json"));
 
-            if (!component.Available)
+            var emulator = SpeakeasyLocator.Locate();
+            SandboxEngine? emulatorEngine = null;
+            string? emulatorWarning = null;
+            if (emulator.Available)
             {
-                _lastError = component.Error;
+                SpeakeasyRunner.EnsureRunnerOutboundBlocked(emulator.PythonPath!, out emulatorWarning);
+                emulatorEngine = new SandboxEngine(_dataRoot, emulator);
+            }
+
+            var vm = options.PreferVmSandbox
+                ? VmSandboxLocator.Locate()
+                : new VmSandboxComponentInfo(false, null, null, string.Empty, "VM 沙箱已在设置中关闭。");
+
+            if (vm.Available)
+            {
+                // Real-VM detonation is the primary backend; the user-mode
+                // emulator stays warm as the fallback when a VM run fails.
+                _engine = new VmSandboxEngine(_dataRoot, vm);
+                _fallbackEngine = emulatorEngine;
+                _componentVersion = emulatorEngine is null
+                    ? vm.EngineVersion
+                    : vm.EngineVersion + "+speakeasy";
+                _available = true;
+            }
+            else if (emulatorEngine is not null)
+            {
+                _engine = emulatorEngine;
+                _fallbackEngine = null;
+                _componentVersion = emulator.EngineVersion;
+                _available = true;
+            }
+            else
+            {
+                _available = false;
+                _lastError = vm.Error ?? emulator.Error;
                 Report("HIPS.SANDBOX.UNAVAILABLE", "沙箱组件不可用",
-                    component.Error ?? "没有找到内置 Speakeasy 组件，高熵样本仍按常规启发式处理。",
+                    _lastError ?? "没有可用的动态分析组件（Windows 沙盒未启用且内置仿真器缺失），高熵样本仍按常规启发式处理。",
                     HipsSeverity.Medium, null);
                 return;
             }
 
-            SpeakeasyRunner.EnsureRunnerOutboundBlocked(component.PythonPath!,
-                out var isolationWarning);
-            if (isolationWarning is { Length: > 0 })
+            if (emulatorWarning is { Length: > 0 })
             {
-                _lastError = isolationWarning;
+                _lastError = emulatorWarning;
             }
 
-            _engine = new SandboxEngine(_dataRoot, component);
-            _queue = new SandboxQueue(_options().QueueCapacity);
+            _queue = new SandboxQueue(options.QueueCapacity);
             _cancellation = new CancellationTokenSource();
             _worker = Task.Run(() => WorkerLoopAsync(_cancellation.Token));
         }
@@ -331,6 +359,37 @@ public sealed class SandboxCoordinator : IDisposable
                     _analyzing = false;
                 }
 
+                // Primary backend failure (VM cannot start, report missing, ...)
+                // falls back to the emulator so a single backend outage never
+                // silences dynamic analysis.
+                if (result.Error is { Length: > 0 } primaryError &&
+                    _fallbackEngine is { } fallbackEngine &&
+                    !ReferenceEquals(fallbackEngine, _engine))
+                {
+                    _lastError = "VM 沙箱失败，回退仿真：" + Shorten(primaryError, 160);
+                    try
+                    {
+                        var fallbackResult = await fallbackEngine
+                            .AnalyzeAsync(job.Candidate, options, signatures, cancellationToken)
+                            .ConfigureAwait(false);
+                        result = fallbackResult.Error is { Length: > 0 } fallbackError
+                            ? WithErrorNote(result,
+                                primaryError + "；仿真回退也失败：" + fallbackError)
+                            : WithSummaryPrefix(fallbackResult,
+                                "VM 沙箱失败（" + Shorten(primaryError, 120) + "），已回退仿真分析：");
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        RemoveInFlight(job.Candidate.Sha256);
+                        break;
+                    }
+                    catch (Exception fallbackException)
+                    {
+                        result = WithErrorNote(result,
+                            primaryError + "；仿真回退异常：" + fallbackException.Message);
+                    }
+                }
+
                 RemoveInFlight(job.Candidate.Sha256);
                 try
                 {
@@ -351,6 +410,43 @@ public sealed class SandboxCoordinator : IDisposable
             _lastError = "沙箱后台循环异常：" + exception.Message;
         }
     }
+
+    private static SandboxResult WithSummaryPrefix(SandboxResult result, string prefix) => new()
+    {
+        Sha256 = result.Sha256,
+        FileName = result.FileName,
+        Verdict = result.Verdict,
+        Score = result.Score,
+        ThreatName = result.ThreatName,
+        Summary = prefix + result.Summary,
+        Signals = result.Signals,
+        Indicators = result.Indicators,
+        Confidence = result.Confidence,
+        EngineVersion = result.EngineVersion,
+        Duration = result.Duration,
+        CompletedAt = result.CompletedAt,
+        Error = result.Error
+    };
+
+    private static SandboxResult WithErrorNote(SandboxResult result, string error) => new()
+    {
+        Sha256 = result.Sha256,
+        FileName = result.FileName,
+        Verdict = result.Verdict,
+        Score = result.Score,
+        ThreatName = result.ThreatName,
+        Summary = result.Summary,
+        Signals = result.Signals,
+        Indicators = result.Indicators,
+        Confidence = result.Confidence,
+        EngineVersion = result.EngineVersion,
+        Duration = result.Duration,
+        CompletedAt = result.CompletedAt,
+        Error = error
+    };
+
+    private static string Shorten(string text, int max) =>
+        text.Length <= max ? text : text[..max] + "…";
 
     private void HandleResult(SandboxJob job, SandboxResult result, SandboxOptions options)
     {

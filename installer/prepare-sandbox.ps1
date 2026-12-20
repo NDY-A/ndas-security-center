@@ -147,6 +147,27 @@ if (-not (Test-Path -LiteralPath $runnerSource)) {
 }
 Copy-Item -LiteralPath $runnerSource -Destination (Join-Path $OutputDir 'ndas_sandbox_runner.py') -Force
 
+# The runner imports its hardening layer (persona profile + anti-evasion hooks)
+# from its own directory; both must ship with the component or hardening
+# silently disables itself.
+foreach ($supportScript in @($profileSource, $hooksSource)) {
+    if (-not (Test-Path -LiteralPath $supportScript)) {
+        throw "Sandbox support script not found: $supportScript"
+    }
+    Copy-Item -LiteralPath $supportScript -Destination (Join-Path $OutputDir (Split-Path -Leaf $supportScript)) -Force
+}
+
+# Real-VM detonation backend: the guest behavior agent for Windows Sandbox.
+$vmAgentDir = Join-Path $installerDir 'sandbox\vm'
+if (-not (Test-Path -LiteralPath (Join-Path $vmAgentDir 'ndas_vm_agent.ps1'))) {
+    throw "VM sandbox agent not found: $vmAgentDir"
+}
+$vmTarget = Join-Path $OutputDir 'vm'
+if (Test-Path -LiteralPath $vmTarget) {
+    Remove-Item -LiteralPath $vmTarget -Recurse -Force
+}
+Copy-Item -LiteralPath $vmAgentDir -Destination $vmTarget -Recurse -Force
+
 $licensesDir = Join-Path $OutputDir 'LICENSES'
 New-Item -ItemType Directory -Force -Path $licensesDir | Out-Null
 $pythonLicense = Join-Path $pythonDir 'LICENSE.txt'

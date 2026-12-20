@@ -146,6 +146,16 @@ public static class SandboxScorer
                     AddSignal("持久化", 30, api);
                 }
 
+                if (api is "RegSetValueExW" or "RegSetValueExA")
+                {
+                    var registryText = string.Join(' ', item.Arguments);
+                    if (registryText.Contains("Defender", StringComparison.OrdinalIgnoreCase) &&
+                        registryText.Contains("Exclusion", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddSignal("防御规避", 30, "篡改 Defender 排除项");
+                    }
+                }
+
                 if (NetworkApis.Contains(api))
                 {
                     AddSignal("网络行为", 10, api);
@@ -177,6 +187,11 @@ public static class SandboxScorer
                         if (IsStartupPath(argument))
                         {
                             AddSignal("持久化", 30, "启动目录落地：" + Trim(argument));
+                        }
+
+                        if (argument.Contains("\\System32\\Tasks\\", StringComparison.OrdinalIgnoreCase))
+                        {
+                            AddSignal("持久化", 30, "计划任务文件落地：" + Trim(argument));
                         }
                     }
                 }
@@ -262,7 +277,15 @@ public static class SandboxScorer
             .OrderByDescending(signal => signal.Score)
             .ToArray();
         var total = Math.Min(100, signals.Sum(signal => signal.Score));
-        var critical = signals.Any(signal => signal.Category is "注入" or "凭据访问" or "已知网络 IOC");
+
+        // A dropper chain that drops an executable and then installs persistence
+        // is a complete intrusion even when no single "critical" category fired
+        // (real-VM behavior reports rarely expose raw injection APIs).
+        var dropperChain =
+            scores.TryGetValue("落地文件", out var dropScore) && dropScore >= 25 &&
+            scores.TryGetValue("持久化", out var persistenceScore) && persistenceScore >= 30;
+        var critical = dropperChain ||
+            signals.Any(signal => signal.Category is "注入" or "凭据访问" or "已知网络 IOC" or "防御规避");
 
         // A run that produces no behavior signal and drops nothing tells us
         // nothing about the sample: the emulator may not support it, or the

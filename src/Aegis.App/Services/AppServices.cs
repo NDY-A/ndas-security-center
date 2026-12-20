@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -19,7 +19,7 @@ namespace Aegis.App.Services;
 public sealed class AppServices : IAsyncDisposable
 {
     public const string ProductName = "NDAS 安全中心";
-    public const string ProductVersion = "0.1.0.0-LTSC";
+    public const string ProductVersion = "0.1.1.0-LTSC";
 
     private readonly object _initLock = new();
     private readonly object _scannerLock = new();
@@ -105,6 +105,12 @@ public sealed class AppServices : IAsyncDisposable
         : _hips?.GetRecent(100) ?? Array.Empty<HipsEvent>();
 
     public int HipsEventCount => _useService ? _serviceStatus?.EventCount ?? 0 : _hips?.EventCount ?? 0;
+
+    public ServiceScanState? ServiceScan => _useService ? _serviceStatus?.Scan : null;
+
+    public IReadOnlyList<ServiceScanFinding> ServiceScanFindings => _useService
+        ? _serviceStatus?.ScanFindings ?? (IReadOnlyList<ServiceScanFinding>)Array.Empty<ServiceScanFinding>()
+        : Array.Empty<ServiceScanFinding>();
 
     public bool HasCloudToken => _hasCloudToken;
 
@@ -781,7 +787,10 @@ public sealed class AppServices : IAsyncDisposable
                                    + $"|{status.AgentState}|{status.AgentDecisionCount}|{status.AgentQueuedEvents}"
                                    + $"|{status.AgentDroppedEvents}|{status.AgentModelLoaded}|{status.AgentRestartCount}"
                                    + $"|{status.AgentLastError}|{status.ActiveCaseCount}|{status.LastCaseId}"
-                                   + $"|{status.InvestigationRemediateMode}";
+                                   + $"|{status.InvestigationRemediateMode}"
+                                   + $"|{status.Scan?.Active}|{status.Scan?.State}|{status.Scan?.FilesScanned}"
+                                   + $"|{status.Scan?.Detections}|{status.Scan?.CompletedAt}|{status.Scan?.Error}"
+                                   + $"|{status.ScanFindings?.Count}|{status.Kernel?.State}";
                         _serviceStatus = status;
                         NotifyForNewServiceEvents(status);
                         if (!string.Equals(next, fingerprint, StringComparison.Ordinal))
@@ -1035,6 +1044,55 @@ public sealed class AppServices : IAsyncDisposable
         _serviceStatus = status;
         RaiseStateChanged();
         return status.Containment;
+    }
+
+    /// <summary>快速扫描改由服务端执行：UI 发 quick-scan，只展示服务返回的进度。</summary>
+    public async Task<ServiceScanState?> StartServiceQuickScanAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureReady();
+        if (!_useService || _serviceClient is null)
+        {
+            throw new InvalidOperationException("服务端快速扫描需要 NDAS 防护服务。");
+        }
+
+        var status = await _serviceClient.StartQuickScanAsync(cancellationToken).ConfigureAwait(false);
+        if (status is null)
+        {
+            throw new InvalidOperationException("无法连接 NDAS 防护服务。");
+        }
+
+        if (status.Scan is null)
+        {
+            throw new InvalidOperationException("NDAS 防护服务版本过旧，请升级服务后再使用快速扫描。");
+        }
+
+        if (!status.Scan.Active && status.LastError is { Length: > 0 } error)
+        {
+            throw new InvalidOperationException(error);
+        }
+
+        _serviceStatus = status;
+        RaiseStateChanged();
+        return status.Scan;
+    }
+
+    public async Task<ServiceScanState?> CancelServiceScanAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureReady();
+        if (!_useService || _serviceClient is null)
+        {
+            return null;
+        }
+
+        var status = await _serviceClient.CancelScanAsync(cancellationToken).ConfigureAwait(false);
+        if (status is null)
+        {
+            throw new InvalidOperationException("无法连接 NDAS 防护服务。");
+        }
+
+        _serviceStatus = status;
+        RaiseStateChanged();
+        return status.Scan;
     }
 
     public async Task SetHipsEnabledAsync(bool enabled)

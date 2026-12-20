@@ -23,6 +23,12 @@ public sealed class ServiceClient
     public Task<ServiceStatus?> AbortContainmentAsync(CancellationToken cancellationToken = default) =>
         SendAsync(new ServiceRequest { Command = "contain-abort" }, cancellationToken);
 
+    public Task<ServiceStatus?> StartQuickScanAsync(CancellationToken cancellationToken = default) =>
+        SendAsync(new ServiceRequest { Command = "quick-scan" }, cancellationToken);
+
+    public Task<ServiceStatus?> CancelScanAsync(CancellationToken cancellationToken = default) =>
+        SendAsync(new ServiceRequest { Command = "scan-cancel" }, cancellationToken);
+
     public async Task<bool> PingAsync(CancellationToken cancellationToken = default) =>
         await GetStatusAsync(cancellationToken).ConfigureAwait(false) is not null;
 

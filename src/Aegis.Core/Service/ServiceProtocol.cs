@@ -135,6 +135,9 @@ public sealed class ServiceStatus
     public string? LastCaseStatus { get; set; }
     public long CasesReported { get; set; }
     public long CasesAutoRemediated { get; set; }
+    public ServiceScanState? Scan { get; set; }
+    public List<ServiceScanFinding> ScanFindings { get; set; } = new();
+    public ServiceKernelStatus? Kernel { get; set; }
 }
 
 public sealed class ServiceThreatIncident
@@ -211,4 +214,70 @@ public sealed class ServiceEvent
     public string? CommandLine { get; set; }
     public string? Target { get; set; }
     public bool Blocked { get; set; }
+}
+
+/// <summary>服务端扫描任务状态（目前由「快速扫描」使用，UI 只读展示）。</summary>
+public sealed class ServiceScanState
+{
+    public bool Active { get; set; }
+    public string State { get; set; } = ScanStates.Idle;
+    public string Kind { get; set; } = "quick";
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public int FilesScanned { get; set; }
+    public int Detections { get; set; }
+    public int MaliciousCount { get; set; }
+    public int PuaCount { get; set; }
+    public int AttentionCount { get; set; }
+    public int SuspiciousCount { get; set; }
+    public string? CurrentPath { get; set; }
+    public string? SignatureVersion { get; set; }
+    public double DurationSeconds { get; set; }
+    public string? Error { get; set; }
+}
+
+public static class ScanStates
+{
+    public const string Idle = "idle";
+    public const string Running = "running";
+    public const string Completed = "completed";
+    public const string Cancelled = "cancelled";
+    public const string Failed = "failed";
+}
+
+/// <summary>服务端扫描发现（投影自 FileScanResult），UI「保护历史」扫描栏展示用。</summary>
+public sealed class ServiceScanFinding
+{
+    public string FilePath { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public long Size { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public string Verdict { get; set; } = "malicious";
+    public int Score { get; set; }
+    public string? ThreatName { get; set; }
+    public string RuleId { get; set; } = string.Empty;
+    public string DetectionName { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Source { get; set; } = "quick";
+    public DateTimeOffset DetectedAt { get; set; }
+}
+
+/// <summary>Ring0（内核驱动）通道状态占位。当前始终 unsupported，将来由服务端驱动桥实现填充。</summary>
+public sealed class ServiceKernelStatus
+{
+    public bool Supported { get; set; }
+    public string State { get; set; } = KernelStates.Unsupported;
+    public string? DriverName { get; set; }
+    public string? Version { get; set; }
+    public DateTimeOffset? LoadedAt { get; set; }
+    public string? LastError { get; set; }
+}
+
+public static class KernelStates
+{
+    public const string Unsupported = "unsupported";
+    public const string Stopped = "stopped";
+    public const string Loading = "loading";
+    public const string Running = "running";
+    public const string Error = "error";
 }

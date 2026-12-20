@@ -9,7 +9,8 @@ public sealed class IdleScanService : IDisposable
     {
         ".exe", ".dll", ".scr", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe",
         ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".url", ".reg", ".msi", ".msp",
-        ".zip", ".7z", ".rar", ".cab", ".iso", ".docm", ".xlsm", ".pptm", ".dotm", ".xlam"
+        ".zip", ".7z", ".rar", ".cab", ".iso", ".docm", ".xlsm", ".pptm", ".dotm", ".xlam",
+        ".jar", ".war", ".ear"
     };
 
     private static readonly HashSet<string> SkipDirectories = new(StringComparer.OrdinalIgnoreCase)

@@ -1,6 +1,7 @@
 using Aegis.App.Services;
 using Aegis.Core.Models;
 using Aegis.Core.Scanning;
+using Aegis.Core.Service;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -138,6 +139,25 @@ public sealed partial class ProtectionHistoryPage : Page
             }
         }
 
+        // 服务端执行的扫描（快速扫描等）：发现项来自 ServiceStatus.ScanFindings。
+        foreach (var serviceFinding in services.ServiceScanFindings)
+        {
+            findings.Add(CreateRow(FromServiceFinding(serviceFinding), serviceFinding.DetectedAt));
+        }
+
+        var serviceScan = services.ServiceScan;
+        if (serviceScan is not null)
+        {
+            if (serviceScan.Active)
+            {
+                runningCount++;
+            }
+            else if (serviceScan.State is ScanStates.Completed or ScanStates.Cancelled or ScanStates.Failed)
+            {
+                scanCount++;
+            }
+        }
+
         FindingsList.ItemsSource = findings;
         FindingsList.Visibility = findings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyFindingsPanel.Visibility = findings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -158,6 +178,48 @@ public sealed partial class ProtectionHistoryPage : Page
         EventsSummaryText.Text = eventRows.Length == 0
             ? "还没有主动防护事件。"
             : $"共 {eventRows.Length} 条事件。";
+    }
+
+    private static FileScanResult FromServiceFinding(ServiceScanFinding finding)
+    {
+        var verdict = finding.Verdict switch
+        {
+            "malicious" => ThreatVerdict.Malicious,
+            "pua" => ThreatVerdict.Pua,
+            "attention" => ThreatVerdict.Attention,
+            "suspicious" => ThreatVerdict.Suspicious,
+            _ => ThreatVerdict.Suspicious
+        };
+        IReadOnlyList<Detection> detections = string.IsNullOrWhiteSpace(finding.RuleId) &&
+                                               string.IsNullOrWhiteSpace(finding.DetectionName)
+            ? Array.Empty<Detection>()
+            : new[]
+            {
+                new Detection
+                {
+                    RuleId = finding.RuleId,
+                    Name = string.IsNullOrWhiteSpace(finding.DetectionName) ? "服务端扫描" : finding.DetectionName,
+                    Description = finding.Description,
+                    Score = finding.Score,
+                    Severity = verdict == ThreatVerdict.Malicious ? ThreatSeverity.High : ThreatSeverity.Medium,
+                    Source = DetectionSource.Heuristic
+                }
+            };
+        return new FileScanResult
+        {
+            FilePath = finding.FilePath,
+            FileName = finding.FileName,
+            Size = finding.Size,
+            Sha256 = finding.Sha256,
+            Kind = FileKind.Unknown,
+            Verdict = verdict,
+            Score = finding.Score,
+            ThreatName = finding.ThreatName,
+            Detections = detections,
+            Notes = Array.Empty<string>(),
+            ScanDuration = TimeSpan.Zero,
+            ScannedAt = finding.DetectedAt
+        };
     }
 
     private static ScanResultRow CreateRow(FileScanResult finding, DateTimeOffset completedAt)

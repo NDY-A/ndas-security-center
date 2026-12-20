@@ -5,7 +5,7 @@ using Aegis.Core.Signatures;
 
 namespace Aegis.Sandbox;
 
-public sealed class SandboxEngine
+public sealed class SandboxEngine : ISandboxEngine
 {
     private const int MaxRetainedReports = 50;
     private static readonly TimeSpan ReportRetention = TimeSpan.FromDays(30);
@@ -92,7 +92,7 @@ public sealed class SandboxEngine
         }
     }
 
-    private static async Task<string> CopyAndHashAsync(string source, string destination, CancellationToken cancellationToken)
+    internal static async Task<string> CopyAndHashAsync(string source, string destination, CancellationToken cancellationToken)
     {
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);

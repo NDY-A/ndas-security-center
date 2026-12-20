@@ -401,6 +401,7 @@ public sealed class SignatureUpdater
         foreach (var (relativePath, maxBytes) in new[]
                  {
                      ("ml/pe-ml.onnx", 64L * 1024 * 1024),
+                     ("ml/pe-ml-v4.onnx", 64L * 1024 * 1024),
                      ("ml/metrics.json", 4L * 1024 * 1024)
                  })
         {

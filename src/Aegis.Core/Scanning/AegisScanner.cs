@@ -278,11 +278,15 @@ public sealed class AegisScanner
 
     private static void ApplyMachineLearning(string path, List<Detection> detections, List<string> notes)
     {
-        if (!MlEngine.TryScore(path, out var probability, out var error))
+        if (!MlEngine.TryScoreBoth(path, out var legacyProbability, out var v4Probability, out var error))
         {
             return;
         }
 
+        // 双引擎：NDAS 旧模型（113 维）与 v4 新引擎（2324 维）各给一个概率，取高者做阈值判定。
+        var probability = Math.Max(legacyProbability, v4Probability);
+        var scoreText = $"NDAS {FormatProbability(legacyProbability)} / v4 {FormatProbability(v4Probability)}";
+        var modelText = $"{MlEngine.ModelVersion}+{MlEngine.ModelVersionV4}";
         var signatureMismatch = detections.Any(detection => detection.RuleId == "Heur.PE.SignatureMismatch");
         if (probability < 0.5f)
         {
@@ -296,7 +300,7 @@ public sealed class AegisScanner
                     Score = 50,
                     Severity = ThreatSeverity.High,
                     Source = DetectionSource.Heuristic,
-                    Evidence = $"p={probability:F4} signature=invalid"
+                    Evidence = $"p={probability:F4} legacy={legacyProbability:F4} v4={v4Probability:F4} signature=invalid"
                 });
                 notes.Add($"联合信号：签名校验失败 + ML 恶意概率 {probability:P1}。");
             }
@@ -304,7 +308,7 @@ public sealed class AegisScanner
             return;
         }
 
-        notes.Add($"PE 静态特征机器学习模型评分：恶意概率 {probability:P1}（{MlEngine.ModelVersion}）。");
+        notes.Add($"PE 静态特征机器学习双引擎评分：恶意概率 {probability:P1}（{scoreText}；{modelText}）。");
         if (signatureMismatch && probability >= 0.2f)
         {
             detections.Add(new Detection
@@ -315,7 +319,7 @@ public sealed class AegisScanner
                 Score = 80,
                 Severity = ThreatSeverity.High,
                 Source = DetectionSource.Heuristic,
-                Evidence = $"p={probability:F4} signature=invalid"
+                Evidence = $"p={probability:F4} legacy={legacyProbability:F4} v4={v4Probability:F4} signature=invalid"
             });
         }
 
@@ -324,12 +328,12 @@ public sealed class AegisScanner
             detections.Add(new Detection
             {
                 RuleId = "ML.PE.Model",
-                Name = "ML:PE/Model.Malicious",
-                Description = $"PE 静态特征机器学习模型判定为恶意（恶意概率 {probability:P1}）。高置信度 ML 结果直接判定恶意，不再参考启发式/YARA 分数。",
+                Name = "Trojan:Win32/Generic!ml",
+                Description = $"PE 静态特征机器学习模型判定为恶意（恶意概率 {probability:P1}；{scoreText}）。高置信度 ML 结果直接判定恶意，不再参考启发式/YARA 分数。",
                 Score = 100,
                 Severity = ThreatSeverity.Critical,
                 Source = DetectionSource.MachineLearning,
-                Evidence = $"p={probability:F4} model={MlEngine.ModelVersion}"
+                Evidence = $"p={probability:F4} legacy={legacyProbability:F4} v4={v4Probability:F4} model={modelText}"
             });
         }
         else if (probability >= 0.88f)
@@ -338,11 +342,11 @@ public sealed class AegisScanner
             {
                 RuleId = "ML.PE.Model",
                 Name = "Heur:PE/ML.HighRisk",
-                Description = $"PE 静态特征机器学习模型判定为高度可疑（恶意概率 {probability:P1}）。该信号单独不构成最终判定，会与其他检测叠加。",
+                Description = $"PE 静态特征机器学习模型判定为高度可疑（恶意概率 {probability:P1}；{scoreText}）。该信号单独不构成最终判定，会与其他检测叠加。",
                 Score = 88,
                 Severity = ThreatSeverity.Medium,
                 Source = DetectionSource.MachineLearning,
-                Evidence = $"p={probability:F4} model={MlEngine.ModelVersion}"
+                Evidence = $"p={probability:F4} legacy={legacyProbability:F4} v4={v4Probability:F4} model={modelText}"
             });
         }
         else if (probability >= 0.75f)
@@ -351,14 +355,17 @@ public sealed class AegisScanner
             {
                 RuleId = "ML.PE.Model",
                 Name = "Heur:PE/ML.Suspicious",
-                Description = $"PE 静态特征机器学习模型给出较高风险评分（恶意概率 {probability:P1}）。该信号单独不构成最终判定，会与其他检测叠加。",
+                Description = $"PE 静态特征机器学习模型给出较高风险评分（恶意概率 {probability:P1}；{scoreText}）。该信号单独不构成最终判定，会与其他检测叠加。",
                 Score = 75,
                 Severity = ThreatSeverity.Low,
                 Source = DetectionSource.MachineLearning,
-                Evidence = $"p={probability:F4} model={MlEngine.ModelVersion}"
+                Evidence = $"p={probability:F4} legacy={legacyProbability:F4} v4={v4Probability:F4} model={modelText}"
             });
         }
     }
+
+    private static string FormatProbability(float probability) =>
+        probability < 0 ? "n/a" : probability.ToString("P1");
 
     private static void ApplyScriptIntelligence(string path, List<Detection> detections, List<string> notes)
     {

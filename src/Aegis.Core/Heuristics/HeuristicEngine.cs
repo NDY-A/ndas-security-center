@@ -81,7 +81,18 @@ public sealed class HeuristicEngine
         {
             // 归档没有内容启发式可算分，YARA 是唯一的内容检测层，保持无条件执行。
             AddYaraFindings(sample.Bytes, kind, peInfo, findings, notes);
-            notes.Add("归档/MSI/镜像文件当前只做文件哈希与 YARA 匹配，尚未递归解包。");
+            if (JavaArchiveInspector.LooksLikeZip(sample.Bytes))
+            {
+                var archiveAnalysis = JavaArchiveInspector.Analyze(path, _signatures, cancellationToken);
+                findings.AddRange(archiveAnalysis.Findings);
+                notes.AddRange(archiveAnalysis.Notes);
+                notes.Add("ZIP/JAR 归档已完成递归解包检查（条目哈希比对、.class 特征、嵌套归档）。");
+            }
+            else
+            {
+                notes.Add("该归档格式当前只做文件哈希与 YARA 匹配，尚未递归解包。");
+            }
+
             return new HeuristicAnalysis(kind, findings, indicators, peInfo, notes);
         }
 

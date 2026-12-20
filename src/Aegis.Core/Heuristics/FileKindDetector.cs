@@ -23,7 +23,8 @@ public static class FileKindDetector
     private static readonly HashSet<string> ArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".cab",
-        ".iso", ".img", ".vhd", ".vhdx", ".msi", ".msp", ".appx", ".msix"
+        ".iso", ".img", ".vhd", ".vhdx", ".msi", ".msp", ".appx", ".msix",
+        ".jar", ".war", ".ear"
     };
 
     private static readonly HashSet<string> ShortcutExtensions = new(StringComparer.OrdinalIgnoreCase)

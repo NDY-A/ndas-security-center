@@ -1,6 +1,7 @@
 using Aegis.App.Services;
 using Aegis.Core.Models;
 using Aegis.Core.Scanning;
+using Aegis.Core.Service;
 using Aegis.Hips;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -16,6 +17,7 @@ public sealed partial class ScanPage : Page
     private ScanJob? _activeJob;
     private bool _subscribed;
     private bool _autoStart;
+    private string? _lastServiceScanShown;
 
     public ScanPage()
     {
@@ -112,8 +114,12 @@ public sealed partial class ScanPage : Page
             .OrderByDescending(job => job.Summary!.CompletedAt)
             .FirstOrDefault();
         var active = services.Coordinator.GetRunning().FirstOrDefault();
+        var serviceScan = services.ServiceScan;
+        var serviceActive = serviceScan is { Active: true };
         var scanThreats = (active?.Progress?.Detections ?? 0) > 0 ||
-                          (last?.Summary is { } summaryForThreats && HasOutstandingThreats(summaryForThreats));
+                          (serviceScan?.Detections ?? 0) > 0 ||
+                          (last?.Summary is { } summaryForThreats && HasOutstandingThreats(summaryForThreats)) ||
+                          HasOutstandingServiceFindings();
         var loggedThreat = services.ActiveThreat is not null ||
                            services.HipsEvents.Any(hipsEvent => hipsEvent.Severity == HipsSeverity.Critical);
         var hasThreats = scanThreats || loggedThreat;
@@ -130,6 +136,13 @@ public sealed partial class ScanPage : Page
             ScanHeroDetail.Text = active.Progress is null
                 ? "引擎正在准备扫描。"
                 : $"已扫描 {active.Progress.FilesScanned:N0} 个文件，发现 {active.Progress.Detections} 个风险项。";
+        }
+        else if (serviceActive)
+        {
+            ScanHeroTitle.Text = "正在扫描本机";
+            ScanHeroDetail.Text = serviceScan is { FilesScanned: 0 } && string.IsNullOrWhiteSpace(serviceScan.CurrentPath)
+                ? "引擎正在准备扫描。"
+                : $"已扫描 {serviceScan!.FilesScanned:N0} 个文件，发现 {serviceScan.Detections} 个风险项。";
         }
         else if (hasThreats)
         {
@@ -167,6 +180,14 @@ public sealed partial class ScanPage : Page
             return;
         }
 
+        var serviceScan = App.Services.ServiceScan;
+        if (serviceScan is not null && ServiceScanTakesPrecedence(serviceScan))
+        {
+            UpdateFromServiceScan(serviceScan);
+            UpdateProfileControls();
+            return;
+        }
+
         if (_activeJob is null)
         {
             StatusText.Text = "选择范围后开始扫描。";
@@ -177,8 +198,105 @@ public sealed partial class ScanPage : Page
         UpdateProfileControls();
     }
 
+    private bool ServiceScanTakesPrecedence(ServiceScanState scan)
+    {
+        if (scan.State == ScanStates.Idle)
+        {
+            return false;
+        }
+
+        if (scan.Active)
+        {
+            return true;
+        }
+
+        if (_activeJob is null)
+        {
+            return true;
+        }
+
+        var localTime = _activeJob.CompletedAt ?? _activeJob.SubmittedAt;
+        var serviceTime = scan.CompletedAt ?? scan.StartedAt ?? DateTimeOffset.MinValue;
+        return serviceTime >= localTime;
+    }
+
+    private void UpdateFromServiceScan(ServiceScanState scan)
+    {
+        var running = scan.Active || scan.State == ScanStates.Running;
+        StartButton.IsEnabled = !running;
+        CancelButton.IsEnabled = running;
+        ScanProgressBar.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        ScanProgressBar.IsIndeterminate = true;
+
+        StatusText.Text = scan.State switch
+        {
+            ScanStates.Running => "服务端正在扫描…",
+            ScanStates.Completed => "扫描完成。",
+            ScanStates.Cancelled => "扫描已取消。",
+            ScanStates.Failed => "扫描失败。",
+            _ => "准备中…"
+        };
+
+        ProgressTitle.Text = scan.State switch
+        {
+            ScanStates.Running => "正在扫描",
+            ScanStates.Completed => "扫描完成",
+            ScanStates.Cancelled => "扫描已取消",
+            ScanStates.Failed => "扫描失败",
+            _ => "准备中"
+        };
+
+        FilesScannedText.Text = scan.FilesScanned.ToString("N0");
+        DetectionsText.Text = scan.Detections.ToString("N0");
+        if (running)
+        {
+            ProgressDetail.Text = string.IsNullOrWhiteSpace(scan.CurrentPath)
+                ? "引擎正在整理结果…"
+                : scan.CurrentPath;
+        }
+        else if (scan.State == ScanStates.Completed)
+        {
+            ProgressDetail.Text = $"用时 {scan.DurationSeconds:F1} 秒 · 扫描 {scan.FilesScanned:N0} 个文件 · 病毒库 {scan.SignatureVersion}";
+        }
+        else if (scan.State == ScanStates.Failed)
+        {
+            ProgressDetail.Text = scan.Error ?? "扫描失败。";
+        }
+
+        if (scan.State is ScanStates.Completed or ScanStates.Cancelled or ScanStates.Failed)
+        {
+            var stamp = $"{scan.State}|{scan.CompletedAt:O}";
+            if (!string.Equals(_lastServiceScanShown, stamp, StringComparison.Ordinal))
+            {
+                _lastServiceScanShown = stamp;
+                if (scan.State == ScanStates.Completed)
+                {
+                    var severity = scan.MaliciousCount > 0
+                        ? InfoBarSeverity.Error
+                        : scan.PuaCount > 0 || scan.AttentionCount > 0 || scan.SuspiciousCount > 0
+                            ? InfoBarSeverity.Warning
+                            : InfoBarSeverity.Success;
+                    ShowInfo(severity, severity == InfoBarSeverity.Error ? "发现威胁" : severity == InfoBarSeverity.Warning ? "发现风险项" : "未发现威胁",
+                        $"扫描 {scan.FilesScanned:N0} 个文件，发现 {scan.MaliciousCount:N0} 个恶意项、{scan.PuaCount:N0} 个 PUA、{scan.AttentionCount:N0} 个重点关注项、{scan.SuspiciousCount:N0} 个可疑项。" +
+                        (scan.Detections > 0 ? " 详情请查看“保护历史记录”。" : string.Empty));
+                }
+                else if (scan.State == ScanStates.Failed)
+                {
+                    ShowInfo(InfoBarSeverity.Error, "扫描失败", scan.Error ?? "扫描失败。");
+                }
+            }
+        }
+    }
+
     private void SyncJobs()
     {
+        var serviceScan = App.Services.ServiceScan;
+        if (serviceScan is not null && ServiceScanTakesPrecedence(serviceScan))
+        {
+            DetachJob();
+            return;
+        }
+
         var target = App.Services.Coordinator.GetRunning().FirstOrDefault()
                      ?? App.Services.Coordinator.GetRecent(1).FirstOrDefault();
         if (target is not null && !ReferenceEquals(target, _activeJob))
@@ -249,7 +367,7 @@ public sealed partial class ScanPage : Page
         StartSelectedScan();
     }
 
-    private void StartSelectedScan()
+    private async void StartSelectedScan()
     {
         if (!App.Services.IsInitialized)
         {
@@ -270,6 +388,23 @@ public sealed partial class ScanPage : Page
             return;
         }
 
+        if (profile == ScanProfileKind.Quick && App.Services.UseService)
+        {
+            try
+            {
+                await App.Services.StartServiceQuickScanAsync();
+                ScanInfo.IsOpen = false;
+                RefreshPage();
+                RefreshScanState();
+            }
+            catch (Exception exception)
+            {
+                ShowInfo(InfoBarSeverity.Error, "无法启动扫描", exception.Message);
+            }
+
+            return;
+        }
+
         try
         {
             var job = App.Services.StartScan(profile, path);
@@ -282,9 +417,25 @@ public sealed partial class ScanPage : Page
         }
     }
 
-    private void CancelScan_Click(object sender, RoutedEventArgs e)
+    private async void CancelScan_Click(object sender, RoutedEventArgs e)
     {
-        _activeJob?.Cancel();
+        if (_activeJob is not null)
+        {
+            _activeJob.Cancel();
+            return;
+        }
+
+        if (App.Services.ServiceScan is { Active: true })
+        {
+            try
+            {
+                await App.Services.CancelServiceScanAsync();
+            }
+            catch (Exception exception)
+            {
+                ShowInfo(InfoBarSeverity.Error, "取消失败", exception.Message);
+            }
+        }
     }
 
     private void AttachJob(ScanJob job)
@@ -398,6 +549,36 @@ public sealed partial class ScanPage : Page
         ScanInfo.Title = title;
         ScanInfo.Message = message;
         ScanInfo.IsOpen = true;
+    }
+
+    private static bool HasOutstandingServiceFindings()
+    {
+        foreach (var finding in App.Services.ServiceScanFindings)
+        {
+            if (finding.Verdict is not ("malicious" or "pua" or "attention" or "suspicious"))
+            {
+                continue;
+            }
+
+            if (App.Services.Settings.AllowedHashes.Contains(finding.Sha256, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (File.Exists(finding.FilePath))
+                {
+                    return true;
+                }
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool HasOutstandingThreats(ScanSummary summary) =>

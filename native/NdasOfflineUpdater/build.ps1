@@ -42,6 +42,7 @@ $byDirectory = @{
     CURRENTDIR = New-Object System.Collections.Generic.List[string]
     YARADIR = New-Object System.Collections.Generic.List[string]
     DEFENDERDIR = New-Object System.Collections.Generic.List[string]
+    MLDIR = New-Object System.Collections.Generic.List[string]
 }
 $componentRefs = New-Object System.Collections.Generic.List[string]
 $index = 0
@@ -57,6 +58,7 @@ foreach ($file in $files) {
         '' { $dirId = 'CURRENTDIR' }
         'yara' { $dirId = 'YARADIR' }
         'yara\defender' { $dirId = 'DEFENDERDIR' }
+        'ml' { $dirId = 'MLDIR' }
         default { throw "unexpected subdirectory: $parent" }
     }
     $componentId = 'cmp{0:D4}' -f $index
@@ -77,6 +79,7 @@ $featureRefs = ($componentRefs | ForEach-Object { "      <ComponentRef Id=`"$_`"
 $currentComponents = $byDirectory['CURRENTDIR'] -join "`r`n"
 $yaraComponents = $byDirectory['YARADIR'] -join "`r`n"
 $defenderComponents = $byDirectory['DEFENDERDIR'] -join "`r`n"
+$mlComponents = $byDirectory['MLDIR'] -join "`r`n"
 
 $wxs = @"
 <?xml version="1.0" encoding="utf-8"?>
@@ -101,6 +104,9 @@ $wxs = @"
       <Directory Id="SIGROOT" Name="NDAS-Signatures">
         <Directory Id="CURRENTDIR" Name="current">
 $currentComponents
+          <Directory Id="MLDIR" Name="ml">
+$mlComponents
+          </Directory>
           <Directory Id="YARADIR" Name="yara">
 $yaraComponents
             <Directory Id="DEFENDERDIR" Name="defender">

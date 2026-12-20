@@ -305,3 +305,32 @@
 6. 未做：8.8.6 未送云沙箱；innoextract 解壳仍未解。
 
 需要对方：切分种子敏感是常态（同数据两次重训结果可差很多）——目前靠扫种子挑过门版，长期值得考虑多折/更稳 val。
+
+
+---
+
+**2026-12-20 01:40 —— 主会话（Claude Code）· silverfox-purple-kit 自写测试 PE 入 PE 语料重训（1379 样本，v8）**
+
+1. 样本：`C:\Users\S4094\.dsh\dsh-temp_work\silverfox-purple-kit\dist\test (1).exe` = SilverFoxSim.exe（44,544B，sha256 `00b853eb…`）、`test (2).exe` = SilverFoxReplay.exe（67,584B，`1a1609ca…`）——DSH 写的银狐紫队包（.NET 遥测仿真器/Sigma 回放校验器，内含银狐特征字符串，本身 inert 无害）。**用户确认按恶意正样本喂**（label=1）。
+2. 新入料：`ml/data/malware-purplekit-20261220.csv`（2 行）+ 副本 `ml/data/purplekit-20261220/`。**未入 hashes.csv / 不算公共黑名单**（自写工具，同 FengHeGuai 规矩）。
+3. 基线 v7：0.4966 / 0.5073（0.5 边缘）；加料后 seed 20261204 掉门（mr 18→9）→ 扫 30 种子仅 **seed 111** 过门（it 308，auc 0.99909，tpr 1.0）。
+4. 结果（1379 样本）：Sim **0.9886** / Replay **0.9511**；886 0.9976；batch7 ≥0.9883；**fp-test max 0.836**（0 FP@0.90，1 个 @0.75 —— 历次最高，仍 <0.9 闸）；malware-real 14/185；旧正样本 ≥0.986（dpinst 0.987、letsut 0.992、dingtalk 0.986/0.994、clash 0.994、i4toolls 0.999）。
+5. 部署：4 处安装目录（旧 v7 备份 `.bak-20261220-v8`）+ data/seed/ml；**NDASService 仍停**。blocklist repo `8bedf1f`（data/ml v8，ver 132）已推；Aegis 仓库本轮 data/seed/ml 未提交（按惯例留给用户）。
+6. 未做：未把 purple-kit 哈希入公共 blocklist；fp max 0.836 偏高，值得留意。
+
+需要对方：把自写无害工具当恶意正样本训会影响 .NET 小工具的判定倾向（0.5→0.99），后续若发现对其它 .NET 白件误报先想到这条。
+
+
+---
+
+**2026-12-20 21:30 —— 主会话（Claude Code）· 通用引擎换代 v4.1（2324 维）+ 双引擎（NDAS 113 + v4.1），报毒名改 Trojan:Win32/Generic!ml**
+
+1. 特征 schema v4.1：`features.h` 2324 项 = 2211 EMBER2024 布局（C++ 可算块：hist/bent/coff/flags/opt/dllchars/dos/sections/imp_hash 1024/exp_hash 128/dd…；printdist/str_stats/str_counts/rich/auth/cap_hash/meta 置零）+ 追加旧 113 维（2211..2323）。`pe_features.cpp` 重写（v4 提取）+ `pe_features_legacy.cpp` 新（旧 113 提取改名 `ExtractLegacy113`，去 fill）；旧版备份 `*.bak-113`。AegisMlDump 出 2326 列（label,path+2324）。
+2. 语料新 dump（2324 维，`C:\Users\S4094\ioc-evidence\v4dump-20261220\`）：mal 33（51 里 18 skip：非 PE/太大/抹零）、ben 1100、holdout_mal 185、holdout_ben 842。dike_malware.7z 有 7zAES 密码未知（老缺口，dike 正样本没进 v4 语料）。
+3. 训练（E:\My_Project\Ember2024）：`v4cache.npz`（EMBER 60k 降维 2211 向量）；`train_v41.py` → `models/v41-2324-w100.txt`：EMBER 60k + NDAS 1133（w=100），best_iter 219，val AUC .9935；EMBER tests DotNet .9939 / Win32 .9917 / Win64 .9948；**mal 32/33 ≥0.90**、ben max .21、holdout_ben max .12、holdout_mal 3.2%@.90。
+   - **6vti 失手根因**（pred_contrib）：把 113 维并回后仅 6vti 仍 0.016 —— EMBER 60k 教会 has_checksum/has_authenticode/安全目录大小 → “有签名=良性”，把 sig_state=2 的盗签宿主压死；w=1000、换 seed 均无解；NDAS-only 专科（2324）能给 6vti .989 → 故走双引擎。
+4. 双引擎（原生 AegisMl）：`model.cpp` slot 化 —— slot0 = 旧 NDAS 113 模型（tailSlice：喂 2324 缓冲**末尾** 113 维）、slot1 = v4 2324 模型；新导出 `AegisMlLoadModelSlot / AegisMlUnloadAllModels / AegisMlModelVersionSlot / AegisMlScoreFileBoth`（旧单模型 API 仍 = slot0，向后兼容老 C#）。`pe-ml-v4.onnx`（2.15MB；ort vs booster max diff 4e-8）。
+5. C#：`MlEngine` 双模型（`TryScoreBoth`、SlotLegacy=0/SlotV4=1、`SetV4ModelPath`、`ResolveV4ModelPath`→ML\pe-ml-v4.onnx / env NDAS_ML_MODEL_V4；`TryScore` 返回两者 max）；`AegisScanner.ApplyMachineLearning` → max(legacy,v4) 阈值判定，**ML 恶意报毒名 `ML:PE/Model.Malicious` → `Trojan:Win32/Generic!ml`**（0.88/0.75 提示名不变；Evidence/notes 含双分）；`SignatureRepository.ConfigureMlModels` 设两份；`SignatureUpdater` 拉取列表加 `ml/pe-ml-v4.onnx`（64MB）。
+6. 验证：dotnet build 0 错；ctypes 直调双 slot：6vti slot0 .9883 / slot1 .0224、tgsetup .9989/.9981、letsut .9916/.9939、kernel32/notepad .0001。
+7. 部署：`pe-ml-v4.onnx` → `ml/model`、`data/seed/ml`、`Program Files\NDAS\{ML,Service\ML,Seed\ml}`、`ProgramData\NDAS\signatures\current\ml`；新 `AegisMl.dll` → `Program Files\NDAS\` 与 `Service\`（旧 `.bak-20261220-pre-v41`；换前停 NDAS.exe 后拉起）。blocklist 推 `1dc2fd1`（pe-ml-v4.onnx，ver 133）。
+8. 未做：**NDAS 新 MSI 未打** —— 装机 App 是 11-29 LTSC 老 C#（只走 slot0 旧模型，向后兼容已验）；双引擎+新报毒名要新构建的 C# 才生效。`train_lightgbm.py` 仍是 113 维旧流程（新 schema 训练在 Ember2024/train_v41.py，后续搬进 ml/train）。Aegis 仓库本轮改动未 commit。

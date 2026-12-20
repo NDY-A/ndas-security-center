@@ -31,6 +31,7 @@ public sealed partial class ProtectionHost : IDisposable
     private FileBlocker? _blocker;
     private NetworkIocBlocker? _networkBlocker;
     private RealtimeFileMonitor? _fileMonitor;
+    private UsnBackfillMonitor? _usnBackfill;
     private SpecialPathProbe? _specialPathProbe;
     private IdleScanService? _idleScan;
     private ContinuousScanService? _continuousScan;
@@ -119,6 +120,12 @@ public sealed partial class ProtectionHost : IDisposable
 
         _fileMonitor = new RealtimeFileMonitor(path => Enqueue(path, null));
 
+        // USN journal backfill: FileSystemWatcher can drop events during bulk landings,
+        // this catches what the watcher missed (Enqueue de-duplicates per path).
+        _usnBackfill = new UsnBackfillMonitor(
+            path => Enqueue(path, null),
+            () => _fileMonitor?.WatchedPaths ?? (IReadOnlyList<string>)Array.Empty<string>());
+
         _specialPathProbe = new SpecialPathProbe(OnSpecialPathHit);
         _specialPathProbe.Update(Volatile.Read(ref _snapshot)?.SpecialPaths ?? SpecialPathMatcher.Empty);
         _specialPathProbe.Start();
@@ -179,6 +186,8 @@ public sealed partial class ProtectionHost : IDisposable
         _continuousScan = null;
         _fileMonitor?.Dispose();
         _fileMonitor = null;
+        _usnBackfill?.Dispose();
+        _usnBackfill = null;
         _signatureTimer?.Dispose();
         _signatureTimer = null;
         _agentTickTimer?.Dispose();
@@ -306,7 +315,10 @@ public sealed partial class ProtectionHost : IDisposable
             LastCaseId = _lastCaseId,
             LastCaseStatus = _lastCaseStatus,
             CasesReported = Interlocked.Read(ref _casesReported),
-            CasesAutoRemediated = Interlocked.Read(ref _casesAutoRemediated)
+            CasesAutoRemediated = Interlocked.Read(ref _casesAutoRemediated),
+            Scan = BuildScanState(),
+            ScanFindings = SnapshotScanFindings(),
+            Kernel = _kernelBridge.GetStatus()
         };
     }
 

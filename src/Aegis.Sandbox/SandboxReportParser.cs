@@ -48,13 +48,23 @@ public static class SandboxReportParser
             throw new InvalidDataException("沙箱报告不是 JSON 对象。");
         }
 
+        var reportVersion = GetString(root, "report_version");
         var report = new ParsedSandboxReport
         {
             Sha256 = GetString(root, "sha256"),
             FileType = GetString(root, "file_type") ?? GetString(root, "filetype"),
-            ReportVersion = GetString(root, "report_version") ?? GetString(root, "emu_version"),
+            ReportVersion = reportVersion ?? GetString(root, "emu_version"),
             RuntimeSeconds = GetDouble(root, "emulation_total_runtime")
         };
+
+        // VM detonation reports (guest agent) use their own schema and are
+        // mapped onto the same event model the scorer already understands.
+        if (reportVersion is { Length: > 0 } &&
+            reportVersion.StartsWith("ndas-vm", StringComparison.OrdinalIgnoreCase))
+        {
+            ParseVmReport(root, report);
+            return report;
+        }
 
         ReadErrors(root, report.SessionErrors);
         ReadStrings(root, report);
@@ -287,6 +297,225 @@ public static class SandboxReportParser
             WritableExecutable = writableExecutable,
             Arguments = arguments
         };
+    }
+
+    private static void ParseVmReport(JsonElement root, ParsedSandboxReport report)
+    {
+        report.RuntimeSeconds = GetDouble(root, "runtime_seconds");
+        ReadErrors(root, report.SessionErrors);
+
+        if (root.TryGetProperty("truncated", out var truncated) && truncated.ValueKind == JsonValueKind.True)
+        {
+            report.Truncated = true;
+        }
+
+        if (root.TryGetProperty("dropped", out var dropped) && dropped.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var file in dropped.EnumerateArray())
+            {
+                if (report.DroppedFiles.Count >= MaxStrings || report.Strings.Count >= MaxStrings)
+                {
+                    report.Truncated = true;
+                    break;
+                }
+
+                var path = file.ValueKind == JsonValueKind.Object ? GetString(file, "path") : null;
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    AddUnique(report.DroppedFiles, path);
+                }
+
+                var sha256 = file.ValueKind == JsonValueKind.Object ? GetString(file, "sha256") : null;
+                if (!string.IsNullOrWhiteSpace(sha256))
+                {
+                    AddUnique(report.Strings, sha256);
+                }
+            }
+        }
+
+        var eventCount = 0;
+        if (root.TryGetProperty("events", out var events) && events.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var element in events.EnumerateArray())
+            {
+                if (report.Events.Count >= MaxEvents)
+                {
+                    report.Truncated = true;
+                    break;
+                }
+
+                var parsed = ParseVmEvent(element);
+                if (parsed is not null)
+                {
+                    report.Events.Add(parsed);
+                    eventCount++;
+                }
+            }
+        }
+
+        var exit = "ok";
+        if (root.TryGetProperty("vm_stats", out var stats) && stats.ValueKind == JsonValueKind.Object &&
+            GetString(stats, "exit") is { Length: > 0 } statsExit)
+        {
+            exit = statsExit;
+        }
+
+        report.Engine = new SandboxEngineStats(true, 0, eventCount, exit);
+    }
+
+    private static ParsedSandboxEvent? ParseVmEvent(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var kind = (GetString(element, "kind") ?? string.Empty).ToLowerInvariant();
+        var path = GetString(element, "path");
+        var commandLine = GetString(element, "command_line");
+        switch (kind)
+        {
+            case "process_create":
+            {
+                var arguments = new List<string>();
+                if (!string.IsNullOrWhiteSpace(commandLine))
+                {
+                    arguments.Add(commandLine);
+                }
+
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    arguments.Add(path);
+                }
+
+                return new ParsedSandboxEvent
+                {
+                    Kind = "process_create",
+                    CommandLine = commandLine,
+                    Path = path,
+                    Arguments = arguments
+                };
+            }
+
+            case "network_connect":
+            {
+                var destination = GetString(element, "dst");
+                if (string.IsNullOrWhiteSpace(destination))
+                {
+                    return null;
+                }
+
+                var port = (int)GetDouble(element, "dport");
+                var process = GetString(element, "process") ?? string.Empty;
+                return new ParsedSandboxEvent
+                {
+                    Kind = "api",
+                    ApiName = "connect",
+                    Path = process,
+                    Arguments = new List<string> { destination + ":" + port, process }
+                };
+            }
+
+            case "file_write":
+            {
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    return null;
+                }
+
+                return new ParsedSandboxEvent
+                {
+                    Kind = "api",
+                    ApiName = "WriteFile",
+                    Path = path,
+                    Arguments = new List<string> { path }
+                };
+            }
+
+            case "service_created":
+            {
+                return new ParsedSandboxEvent
+                {
+                    Kind = "api",
+                    ApiName = "CreateServiceW",
+                    Arguments = new List<string>
+                    {
+                        GetString(element, "name") ?? string.Empty,
+                        path ?? string.Empty
+                    }
+                };
+            }
+
+            case "task_created":
+            {
+                return new ParsedSandboxEvent
+                {
+                    Kind = "api",
+                    ApiName = "SchTasks",
+                    Arguments = new List<string>
+                    {
+                        GetString(element, "name") ?? string.Empty,
+                        path ?? string.Empty
+                    }
+                };
+            }
+
+            case "runkey_set":
+            {
+                return new ParsedSandboxEvent
+                {
+                    Kind = "api",
+                    ApiName = "RegSetValueExW",
+                    Arguments = new List<string>
+                    {
+                        "\\Run",
+                        (GetString(element, "name") ?? string.Empty) + "=" + (GetString(element, "value") ?? string.Empty)
+                    }
+                };
+            }
+
+            case "dns_query":
+            {
+                var host = GetString(element, "host");
+                if (string.IsNullOrWhiteSpace(host))
+                {
+                    return null;
+                }
+
+                return new ParsedSandboxEvent
+                {
+                    Kind = "api",
+                    ApiName = "GetAddrInfoW",
+                    Arguments = new List<string> { host }
+                };
+            }
+
+            case "defender_exclusion":
+            {
+                return new ParsedSandboxEvent
+                {
+                    Kind = "api",
+                    ApiName = "RegSetValueExW",
+                    Arguments = new List<string>
+                    {
+                        "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Exclusions\\" +
+                            (GetString(element, "name") ?? string.Empty),
+                        GetString(element, "value") ?? string.Empty
+                    }
+                };
+            }
+
+            default:
+                return null;
+        }
+    }
+
+    private static void AddUnique(List<string> list, string value)
+    {
+        if (!list.Contains(value, StringComparer.OrdinalIgnoreCase))
+        {
+            list.Add(value);
+        }
     }
 
     private static bool HasExecutableProtection(JsonElement element)
