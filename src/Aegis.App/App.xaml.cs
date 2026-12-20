@@ -36,9 +36,10 @@ public partial class App : Application
 
         var postRemediation = arguments.Contains("--post-remediation-scan", StringComparer.OrdinalIgnoreCase);
         var background = arguments.Contains("--background", StringComparer.OrdinalIgnoreCase);
+        var relaunch = arguments.Contains("--relaunch", StringComparer.OrdinalIgnoreCase);
 
         var singleInstance = new SingleInstanceService();
-        if (!singleInstance.TryAcquire())
+        if (!singleInstance.TryAcquire() && !TryTakeOverAfterRelaunch(singleInstance, relaunch))
         {
             var command = postRemediation ? "post-remediation-scan" : background ? "noop" : "show";
             SingleInstanceService.TrySend(command);
@@ -56,6 +57,32 @@ public partial class App : Application
         MainWindow.Activate();
         MainWindow.ApplyStartupMode();
         _ = InitializeServicesAsync();
+    }
+
+    /// <summary>
+    /// 以管理员身份重启时，提权后的新实例向旧实例发 "relaunch"，旧实例退出并释放会话互斥体，
+    /// 新实例在超时内轮询接管。否则提权实例会被单实例转发直接弹回旧的非提权实例。
+    /// </summary>
+    private static bool TryTakeOverAfterRelaunch(SingleInstanceService singleInstance, bool relaunch)
+    {
+        if (!relaunch)
+        {
+            return false;
+        }
+
+        SingleInstanceService.TrySend("relaunch");
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!singleInstance.TryAcquire())
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
+            }
+
+            Thread.Sleep(150);
+        }
+
+        return true;
     }
 
     private static void OnInstanceCommand(object? sender, string command)
@@ -78,6 +105,9 @@ public partial class App : Application
                     break;
                 case "show":
                     MainWindow?.ShowFromTray();
+                    break;
+                case "relaunch":
+                    MainWindow?.ExitForRelaunch();
                     break;
             }
         });

@@ -208,7 +208,7 @@ public sealed class IpcServer
                     }
                     else if (request?.Command.Equals("quick-scan", StringComparison.OrdinalIgnoreCase) == true)
                     {
-                        if (!TryAuthorizeWrite(pipe, "启动快速扫描", out var authError))
+                        if (!TryAuthorizeInteractive(pipe, "启动快速扫描", out var authError))
                         {
                             status = _host.GetStatus();
                             status.LastError = authError;
@@ -225,7 +225,7 @@ public sealed class IpcServer
                     }
                     else if (request?.Command.Equals("scan-cancel", StringComparison.OrdinalIgnoreCase) == true)
                     {
-                        if (!TryAuthorizeWrite(pipe, "取消扫描", out var authError))
+                        if (!TryAuthorizeInteractive(pipe, "取消扫描", out var authError))
                         {
                             status = _host.GetStatus();
                             status.LastError = authError;
@@ -276,12 +276,11 @@ public sealed class IpcServer
     }
 
     /// <summary>
-    /// Write-command gate. Requires an interactive session (session 0 is always rejected,
-    /// even for elevated System tokens) and refuses the decision agent process itself.
-    /// This closes the hole where a restricted LocalSystem token could still call
-    /// <c>configure</c> and slip hashes into the service allow list.
+    /// Scan-control gate (quick-scan / scan-cancel). These commands do not change
+    /// protection state or configuration, so a regular interactive client may use them;
+    /// session 0 and the decision agent process are still refused.
     /// </summary>
-    private bool TryAuthorizeWrite(NamedPipeServerStream pipe, string action, out string? error)
+    private bool TryAuthorizeInteractive(NamedPipeServerStream pipe, string action, out string? error)
     {
         error = null;
         if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var processId))
@@ -293,7 +292,7 @@ public sealed class IpcServer
         var pid = (int)processId;
         if (_host.IsAgentProcess(pid))
         {
-            error = "决策 agent 不允许修改防护设置。";
+            error = "决策 agent 不允许执行该操作。";
             return false;
         }
 
@@ -311,7 +310,23 @@ public sealed class IpcServer
 
         if (sessionId <= 0)
         {
-            error = "服务会话中的客户端不能执行写操作。";
+            error = "服务会话中的客户端不能执行该操作。";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Write-command gate. Requires an interactive session (session 0 is always rejected,
+    /// even for elevated System tokens) and refuses the decision agent process itself.
+    /// This closes the hole where a restricted LocalSystem token could still call
+    /// <c>configure</c> and slip hashes into the service allow list.
+    /// </summary>
+    private bool TryAuthorizeWrite(NamedPipeServerStream pipe, string action, out string? error)
+    {
+        if (!TryAuthorizeInteractive(pipe, action, out error))
+        {
             return false;
         }
 

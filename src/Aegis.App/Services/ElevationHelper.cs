@@ -63,14 +63,14 @@ public static class ElevationHelper
     {
         var executable = ResolveExecutable();
 
+        // --relaunch: the elevated instance asks the current instance to exit and takes over.
         Process.Start(new ProcessStartInfo
         {
             FileName = executable,
+            Arguments = "--relaunch",
             UseShellExecute = true,
             Verb = "runas",
             WorkingDirectory = AppContext.BaseDirectory
         });
-
-        Aegis.App.App.MainWindow?.Close();
     }
 }

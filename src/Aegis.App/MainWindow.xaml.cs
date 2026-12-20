@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using Aegis.App.Services;
 using Aegis.App.Views;
 using Aegis.Core.Infrastructure;
@@ -16,18 +17,48 @@ public sealed partial class MainWindow : Window
 {
     private const int SW_HIDE = 0;
     private const int SW_RESTORE = 9;
+    private const int WM_DROPFILES = 0x0233;
+    private const int WM_COPYDATA = 0x004A;
+    private const int WM_COPYGLOBALDATA = 0x0049;
+    private const int MSGFLT_ALLOW = 1;
+    private const int GWLP_WNDPROC = -4;
+
+    private delegate IntPtr WindowProc(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
 
     private bool _suppressNavigation;
     private TrayIconService? _trayIcon;
     private AppWindow? _appWindow;
     private bool _exitRequested;
     private bool _trayHintShown;
+    private IntPtr _previousWindowProc;
+    private WindowProc? _windowProcDelegate;
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", EntryPoint = "ChangeWindowMessageFilterEx", SetLastError = true)]
+    private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint message, uint action, IntPtr changeFilterStruct);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr newValue);
+
+    [DllImport("user32.dll", EntryPoint = "CallWindowProcW")]
+    private static extern IntPtr CallWindowProc(IntPtr previous, IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("shell32.dll", EntryPoint = "DragAcceptFiles")]
+    private static extern void DragAcceptFiles(IntPtr hWnd, bool accept);
+
+    [DllImport("shell32.dll", EntryPoint = "DragQueryFileW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern uint DragQueryFile(IntPtr hDrop, uint fileIndex, StringBuilder? buffer, uint bufferLength);
+
+    [DllImport("shell32.dll", EntryPoint = "DragFinish")]
+    private static extern void DragFinish(IntPtr hDrop);
+
+    [DllImport("ole32.dll", EntryPoint = "RevokeDragDrop")]
+    private static extern int RevokeDragDrop(IntPtr hWnd);
 
     public MainWindow()
     {
@@ -36,6 +67,7 @@ public sealed partial class MainWindow : Window
         TryResize();
         TrySetIcon();
         InitializeTrayIcon();
+        EnableElevatedFileDrop();
         Closed += OnClosed;
     }
 
@@ -78,6 +110,11 @@ public sealed partial class MainWindow : Window
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        StartDroppedPaths(paths);
+    }
+
+    private void StartDroppedPaths(IReadOnlyList<string> paths)
+    {
         if (paths.Count == 0)
         {
             return;
@@ -117,6 +154,87 @@ public sealed partial class MainWindow : Window
             ShowGlobalMessage(InfoBarSeverity.Warning, "部分目标未加入扫描",
                 string.Join("、", failed.Take(5)));
         }
+    }
+
+    /// <summary>
+    /// 以管理员身份运行时 UIPI 会挡住资源管理器（中完整性）的 OLE 拖放，WinUI 也不支持提权拖放。
+    /// 退化为传统 WM_DROPFILES 通道：放行消息过滤 + DragAcceptFiles + 子类化窗口过程。
+    /// </summary>
+    private void EnableElevatedFileDrop()
+    {
+        if (!ElevationHelper.IsElevated)
+        {
+            return;
+        }
+
+        try
+        {
+            var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            RootGrid.AllowDrop = false;
+            RevokeDragDrop(handle);
+            ChangeWindowMessageFilterEx(handle, WM_DROPFILES, MSGFLT_ALLOW, IntPtr.Zero);
+            ChangeWindowMessageFilterEx(handle, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);
+            ChangeWindowMessageFilterEx(handle, WM_COPYGLOBALDATA, MSGFLT_ALLOW, IntPtr.Zero);
+            DragAcceptFiles(handle, true);
+            _windowProcDelegate = ElevatedWindowProc;
+            _previousWindowProc = SetWindowLongPtr(handle, GWLP_WNDPROC,
+                Marshal.GetFunctionPointerForDelegate(_windowProcDelegate));
+        }
+        catch
+        {
+            // Legacy drop support is best-effort.
+        }
+    }
+
+    private IntPtr ElevatedWindowProc(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam)
+    {
+        if (message == WM_DROPFILES)
+        {
+            List<string> paths;
+            try
+            {
+                paths = ReadDropPaths(wParam);
+            }
+            catch
+            {
+                paths = new List<string>();
+            }
+            finally
+            {
+                DragFinish(wParam);
+            }
+
+            if (paths.Count > 0)
+            {
+                DispatcherQueue.TryEnqueue(() => StartDroppedPaths(paths));
+            }
+
+            return IntPtr.Zero;
+        }
+
+        return CallWindowProc(_previousWindowProc, hWnd, message, wParam, lParam);
+    }
+
+    private static List<string> ReadDropPaths(IntPtr hDrop)
+    {
+        var paths = new List<string>();
+        var count = DragQueryFile(hDrop, uint.MaxValue, null, 0);
+        for (uint i = 0; i < count; i++)
+        {
+            var length = DragQueryFile(hDrop, i, null, 0);
+            if (length == 0)
+            {
+                continue;
+            }
+
+            var buffer = new StringBuilder((int)length + 1);
+            if (DragQueryFile(hDrop, i, buffer, (uint)buffer.Capacity) > 0)
+            {
+                paths.Add(buffer.ToString());
+            }
+        }
+
+        return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private void Nav_Loaded(object sender, RoutedEventArgs e)
@@ -327,6 +445,8 @@ public sealed partial class MainWindow : Window
         _trayIcon = null;
         Close();
     }
+
+    public void ExitForRelaunch() => RequestExit();
 
     private static void LogTrayFailure(Exception exception)
     {
