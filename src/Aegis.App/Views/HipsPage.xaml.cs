@@ -115,13 +115,14 @@ public sealed partial class HipsPage : Page
         _suppressTheme = true;
         try
         {
-            ThemeBox.SelectedIndex = settings.Theme switch
+            ThemeBox.SelectedIndex = settings.ThemeStyle == AppThemeStyle.Defender ? 1 : 0;
+            ColorModeBox.SelectedIndex = settings.ColorMode switch
             {
-                AppThemePreference.Light => 1,
-                AppThemePreference.Dark => 2,
-                AppThemePreference.Defender => 3,
+                AppColorMode.Light => 1,
+                AppColorMode.Dark => 2,
                 _ => 0
             };
+            ColorModeBox.IsEnabled = settings.ThemeStyle == AppThemeStyle.Ndas;
         }
         finally
         {
@@ -132,7 +133,6 @@ public sealed partial class HipsPage : Page
         DefaultExclusionsToggle.IsOn = settings.UseDefaultExclusions;
         ExclusionsBox.Text = string.Join(Environment.NewLine, settings.Exclusions);
         AllowedHashesBox.Text = string.Join(Environment.NewLine, settings.AllowedHashes);
-        ElevationInfo.IsOpen = !ElevationHelper.IsElevated;
 
         DataRootText.Text = "数据目录：" + services.DataRoot;
         SettingsFileText.Text = "设置文件：" + Path.Combine(services.DataRoot, "settings.json");
@@ -730,18 +730,6 @@ public sealed partial class HipsPage : Page
         }
     }
 
-    private void RestartElevated_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            ElevationHelper.RestartElevated();
-        }
-        catch (Exception exception)
-        {
-            ShowInfo(InfoBarSeverity.Error, "提权失败", exception.Message);
-        }
-    }
-
     private void RefreshQuarantine()
     {
         var rows = App.Services.Quarantine.GetEntries()
@@ -826,27 +814,57 @@ public sealed partial class HipsPage : Page
             return;
         }
 
-        var theme = ThemeBox.SelectedIndex switch
-        {
-            1 => AppThemePreference.Light,
-            2 => AppThemePreference.Dark,
-            3 => AppThemePreference.Defender,
-            _ => AppThemePreference.System
-        };
-
-        if (theme == App.Services.Settings.Theme)
+        var style = ThemeBox.SelectedIndex == 1 ? AppThemeStyle.Defender : AppThemeStyle.Ndas;
+        ColorModeBox.IsEnabled = style == AppThemeStyle.Ndas;
+        if (style == App.Services.Settings.ThemeStyle)
         {
             return;
         }
 
         try
         {
-            await App.Services.SetThemeAsync(theme);
+            await App.Services.SetThemeStyleAsync(style);
         }
         catch (Exception exception)
         {
-            ShowScanInfo(InfoBarSeverity.Error, "主题切换失败", exception.Message);
+            ShowThemeInfo(InfoBarSeverity.Error, "主题切换失败", exception.Message);
         }
+    }
+
+    private async void ColorMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressTheme || !_themeReady || !App.Services.IsInitialized)
+        {
+            return;
+        }
+
+        var mode = ColorModeBox.SelectedIndex switch
+        {
+            1 => AppColorMode.Light,
+            2 => AppColorMode.Dark,
+            _ => AppColorMode.System
+        };
+        if (mode == App.Services.Settings.ColorMode)
+        {
+            return;
+        }
+
+        try
+        {
+            await App.Services.SetColorModeAsync(mode);
+        }
+        catch (Exception exception)
+        {
+            ShowThemeInfo(InfoBarSeverity.Error, "明暗模式切换失败", exception.Message);
+        }
+    }
+
+    private void ShowThemeInfo(InfoBarSeverity severity, string title, string message)
+    {
+        ThemeInfo.Severity = severity;
+        ThemeInfo.Title = title;
+        ThemeInfo.Message = message;
+        ThemeInfo.IsOpen = true;
     }
 
     private void RevertToggle(ToggleSwitch toggle, bool value)

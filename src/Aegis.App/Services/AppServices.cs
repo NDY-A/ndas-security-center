@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 using Aegis.Agent;
 using Aegis.Agent.Security;
 using Aegis.Core.Cloud;
@@ -47,6 +48,7 @@ public sealed class AppServices : IAsyncDisposable
     private bool _serviceEventsInitialized;
     private CancellationTokenSource? _realtimeScanCancellation;
     private bool _extendedRuleEngineIIActive;
+    private AppSettings? _settingsRollback;
 
     public static AppServices Current { get; } = new();
 
@@ -364,15 +366,38 @@ public sealed class AppServices : IAsyncDisposable
         RaiseStateChanged();
     }
 
-    public async Task SetThemeAsync(AppThemePreference theme)
+    public async Task SetThemeStyleAsync(AppThemeStyle style)
     {
         EnsureReady();
-        EnsureElevatedSettings();
-        Settings.Theme = theme;
-        var window = Aegis.App.App.MainWindow;
-        window?.DispatcherQueue.TryEnqueue(() => window.ApplyTheme(theme));
+        if (Settings.ThemeStyle == style)
+        {
+            return;
+        }
+
+        Settings.ThemeStyle = style;
+        ApplyThemeToWindow();
         await SaveSettingsAsync().ConfigureAwait(false);
         RaiseStateChanged();
+    }
+
+    public async Task SetColorModeAsync(AppColorMode mode)
+    {
+        EnsureReady();
+        if (Settings.ColorMode == mode)
+        {
+            return;
+        }
+
+        Settings.ColorMode = mode;
+        ApplyThemeToWindow();
+        await SaveSettingsAsync().ConfigureAwait(false);
+        RaiseStateChanged();
+    }
+
+    private static void ApplyThemeToWindow()
+    {
+        var window = Aegis.App.App.MainWindow;
+        window?.DispatcherQueue.TryEnqueue(() => window.ApplyTheme(Current.Settings.ThemeStyle, Current.Settings.ColorMode));
     }
 
     public ScanJob StartScan(ScanProfileKind profile, string? customPath = null)
@@ -461,6 +486,11 @@ public sealed class AppServices : IAsyncDisposable
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(512)
             .ToList();
+        if (_useService)
+        {
+            await ApplyServiceConfigurationAsync().ConfigureAwait(false);
+        }
+
         await SaveSettingsAsync().ConfigureAwait(false);
         _hips?.UpdateOptions(CreateHipsOptions());
     }
@@ -478,6 +508,11 @@ public sealed class AppServices : IAsyncDisposable
         if (!Settings.AllowedHashes.Contains(normalized, StringComparer.OrdinalIgnoreCase))
         {
             Settings.AllowedHashes.Add(normalized);
+        }
+
+        if (_useService)
+        {
+            await ApplyServiceConfigurationAsync().ConfigureAwait(false);
         }
 
         await SaveSettingsAsync().ConfigureAwait(false);
@@ -595,8 +630,8 @@ public sealed class AppServices : IAsyncDisposable
             throw new InvalidOperationException("设置存储尚未初始化。");
         }
 
-        EnsureElevatedSettings();
         await SettingsStore.SaveAsync(Settings).ConfigureAwait(false);
+        _settingsRollback = null;
         RaiseStateChanged();
     }
 
@@ -742,18 +777,51 @@ public sealed class AppServices : IAsyncDisposable
             return;
         }
 
-        var status = await _serviceClient.ConfigureAsync(BuildServiceConfiguration()).ConfigureAwait(false);
-        if (status is null)
+        try
         {
-            throw new InvalidOperationException("无法连接 NDAS 防护服务，请确认服务正在运行。");
+            ServiceStatus? status;
+            if (ElevationHelper.IsElevated)
+            {
+                status = await _serviceClient.ConfigureAsync(BuildServiceConfiguration()).ConfigureAwait(false);
+                if (status is null)
+                {
+                    throw new InvalidOperationException("无法连接 NDAS 防护服务，请确认服务正在运行。");
+                }
+
+                if (status.LastError is { Length: > 0 } error && error.Contains("管理员", StringComparison.Ordinal))
+                {
+                    throw new UnauthorizedAccessException(error);
+                }
+            }
+            else
+            {
+                // 非管理员界面：临时 UAC 拉起管理员助手发送 configure，无需重启整个程序。
+                status = await ElevationHelper.RunElevatedServiceCommandAsync("configure", BuildServiceConfiguration()).ConfigureAwait(false);
+            }
+
+            _serviceStatus = status;
+            _settingsRollback = null;
+        }
+        catch
+        {
+            RestoreSettingsAfterFailedChange();
+            throw;
+        }
+    }
+
+    private AppSettings CloneSettings() =>
+        JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(Settings, JsonDefaults.Web), JsonDefaults.Web) ?? new AppSettings();
+
+    private void RestoreSettingsAfterFailedChange()
+    {
+        if (_settingsRollback is not { } snapshot)
+        {
+            return;
         }
 
-        if (status.LastError is { Length: > 0 } error && error.Contains("管理员", StringComparison.Ordinal))
-        {
-            throw new UnauthorizedAccessException(error);
-        }
-
-        _serviceStatus = status;
+        _settingsRollback = null;
+        Settings = snapshot;
+        RaiseStateChanged();
     }
 
     private void StartServicePolling()
@@ -1029,7 +1097,9 @@ public sealed class AppServices : IAsyncDisposable
             throw new InvalidOperationException("取消强力清除需要 NDAS 防护服务。");
         }
 
-        var status = await _serviceClient.AbortContainmentAsync(cancellationToken).ConfigureAwait(false);
+        var status = ElevationHelper.IsElevated
+            ? await _serviceClient.AbortContainmentAsync(cancellationToken).ConfigureAwait(false)
+            : await ElevationHelper.RunElevatedServiceCommandAsync("contain-abort", null, cancellationToken).ConfigureAwait(false);
         if (status is null)
         {
             throw new InvalidOperationException("无法连接 NDAS 防护服务。");
@@ -1688,12 +1758,22 @@ public sealed class AppServices : IAsyncDisposable
         }
     }
 
-    private static void EnsureElevatedSettings()
+    private void EnsureElevatedSettings()
     {
-        if (!ElevationHelper.IsElevated)
+        if (ElevationHelper.IsElevated)
         {
-            throw new UnauthorizedAccessException("更改设置需要管理员权限。请以管理员身份重新启动 NDAS。");
+            return;
         }
+
+        if (_useService)
+        {
+            // 非管理员 + 服务模式：放行，真正需要提权的服务配置由 ApplyServiceConfigurationAsync
+            // 通过临时 UAC 助手完成；这里先快照，失败（例如取消授权）时回滚内存设置。
+            _settingsRollback = CloneSettings();
+            return;
+        }
+
+        throw new UnauthorizedAccessException("更改设置需要管理员权限。请以管理员身份重新启动 NDAS。");
     }
 
     private static bool IsTimeoutFailure(string? message) =>

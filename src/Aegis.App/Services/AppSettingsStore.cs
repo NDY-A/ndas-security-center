@@ -106,7 +106,27 @@ public sealed class AppSettingsStore
         settings.CloudEndpoint = settings.CloudEndpoint?.Trim() ?? string.Empty;
         settings.CloudPolicy = Enum.IsDefined(settings.CloudPolicy) ? settings.CloudPolicy : CloudQueryPolicy.SuspiciousOnly;
         settings.AgentApiPort = settings.AgentApiPort is >= 1024 and <= 65_535 ? settings.AgentApiPort : 17_483;
-        settings.Theme = Enum.IsDefined(settings.Theme) ? settings.Theme : AppThemePreference.System;
+        if (settings.Theme is { } legacyTheme)
+        {
+            settings.ThemeStyle = legacyTheme == AppThemePreference.Defender ? AppThemeStyle.Defender : AppThemeStyle.Ndas;
+            settings.ColorMode = legacyTheme switch
+            {
+                AppThemePreference.Light => AppColorMode.Light,
+                AppThemePreference.Dark => AppColorMode.Dark,
+                _ => AppColorMode.System
+            };
+            settings.Theme = null;
+        }
+
+        if (!Enum.IsDefined(settings.ThemeStyle))
+        {
+            settings.ThemeStyle = AppThemeStyle.Ndas;
+        }
+
+        if (!Enum.IsDefined(settings.ColorMode))
+        {
+            settings.ColorMode = AppColorMode.System;
+        }
         settings.MaxFileSizeBytes = Math.Clamp(settings.MaxFileSizeBytes, 1024 * 1024, 2L * 1024 * 1024 * 1024);
         settings.Exclusions ??= new List<string>();
         settings.Exclusions = settings.Exclusions

@@ -33,12 +33,6 @@
                 </StackPanel>
                 <TextBlock Text="实时防护、主动防护、排除项、扫描参数、外观与启动设置。"
                            Style="{StaticResource AegisSecondaryTextStyle}" />
-                <InfoBar x:Name="ElevationInfo" IsOpen="False" IsClosable="False" Severity="Warning"
-                         Title="当前为标准权限" Message="更改 NDAS 设置需要管理员权限。">
-                    <InfoBar.ActionButton>
-                        <Button Content="以管理员身份重启" Click="RestartElevated_Click" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
             </StackPanel>
 
             <Border Grid.Row="1" Style="{StaticResource AegisCardStyle}">
@@ -326,11 +320,16 @@
                     <TextBlock Text="外观与数据" Style="{StaticResource AegisSectionTitleStyle}" />
                     <ComboBox x:Name="ThemeBox" Header="主题" SelectedIndex="0" HorizontalAlignment="Stretch"
                               SelectionChanged="Theme_SelectionChanged">
-                        <ComboBoxItem Content="跟随系统" />
-                        <ComboBoxItem Content="浅色" />
-                        <ComboBoxItem Content="深色" />
+                        <ComboBoxItem Content="NDAS 主题" />
                         <ComboBoxItem Content="Windows Defender" />
                     </ComboBox>
+                    <ComboBox x:Name="ColorModeBox" Header="黑暗/明亮模式" SelectedIndex="0" HorizontalAlignment="Stretch"
+                              SelectionChanged="ColorMode_SelectionChanged">
+                        <ComboBoxItem Content="跟随系统" />
+                        <ComboBoxItem Content="明亮" />
+                        <ComboBoxItem Content="黑暗" />
+                    </ComboBox>
+                    <InfoBar x:Name="ThemeInfo" IsOpen="False" IsClosable="True" />
                     <TextBlock x:Name="DataRootText" Text="—" Style="{StaticResource AegisCaptionStyle}" />
                     <TextBlock x:Name="SettingsFileText" Text="—" Style="{StaticResource AegisCaptionStyle}" />
                     <TextBlock x:Name="VersionText" Text="—" Style="{StaticResource AegisCaptionStyle}" />

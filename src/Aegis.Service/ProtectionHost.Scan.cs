@@ -191,9 +191,25 @@ public sealed partial class ProtectionHost
 
     private List<ServiceScanFinding> SnapshotScanFindings()
     {
+        var coordinator = _uiScanCoordinator;
+        var running = coordinator?.GetRunning().FirstOrDefault();
+        if (running is null)
+        {
+            lock (_scanFindingLock)
+            {
+                return _scanFindings.ToList();
+            }
+        }
+
+        // 快速扫描进行中：把已命中的实时发现一并给出，界面可以边扫边刷新结果列表。
+        var live = running.LiveDetections
+            .Select(result => ToServiceScanFinding(result, "quick"))
+            .ToList();
         lock (_scanFindingLock)
         {
-            return _scanFindings.ToList();
+            live.AddRange(_scanFindings);
         }
+
+        return live;
     }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aegis.App.Services;
 using Aegis.Core.Infrastructure;
 using Aegis.Core.Service;
@@ -31,6 +32,14 @@ public partial class App : Application
         {
             // Elevated helper: send the containment request and exit without a window.
             _ = RunContainRequestAsync();
+            return;
+        }
+
+        var adminOpIndex = Array.FindIndex(arguments, argument => string.Equals(argument, "--admin-op", StringComparison.OrdinalIgnoreCase));
+        if (adminOpIndex >= 0 && arguments.Length >= adminOpIndex + 3)
+        {
+            // Elevated helper: run a single privileged service command (configure / contain-abort) and exit.
+            _ = RunAdminOperationAsync(arguments[adminOpIndex + 1], arguments[adminOpIndex + 2]);
             return;
         }
 
@@ -152,6 +161,53 @@ public partial class App : Application
         }
     }
 
+    private static async Task RunAdminOperationAsync(string requestPath, string responsePath)
+    {
+        var response = new AdminOperationResponse();
+        try
+        {
+            var request = JsonSerializer.Deserialize<AdminOperationRequest>(
+                await File.ReadAllTextAsync(requestPath).ConfigureAwait(false), JsonDefaults.Web)
+                ?? throw new InvalidOperationException("管理员操作请求无法解析。");
+            var client = new ServiceClient();
+            var status = request.Command.ToLowerInvariant() switch
+            {
+                "configure" when request.Settings is not null => await client.ConfigureAsync(request.Settings).ConfigureAwait(false),
+                "contain-abort" => await client.AbortContainmentAsync().ConfigureAwait(false),
+                _ => throw new InvalidOperationException("不支持的管理员操作：" + request.Command)
+            };
+
+            if (status is null)
+            {
+                response.Error = "无法连接 NDAS 防护服务。";
+            }
+            else if (status.LastError is { Length: > 0 } error && error.Contains("管理员", StringComparison.Ordinal))
+            {
+                response.Error = error;
+            }
+            else
+            {
+                response.Ok = true;
+                response.Status = status;
+            }
+        }
+        catch (Exception exception)
+        {
+            response.Error = exception.Message;
+        }
+
+        try
+        {
+            await File.WriteAllTextAsync(responsePath, JsonSerializer.Serialize(response, JsonDefaults.Web)).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Result hand-off is best-effort; the caller reports the missing response.
+        }
+
+        Environment.Exit(response.Ok ? 0 : 1);
+    }
+
     private static void LogContainRequest(string message)
     {
         try
@@ -171,7 +227,7 @@ public partial class App : Application
         try
         {
             await Services.InitializeAsync(AppContext.BaseDirectory);
-            MainWindow?.DispatcherQueue.TryEnqueue(() => MainWindow?.ApplyTheme(Services.Settings.Theme));
+            MainWindow?.DispatcherQueue.TryEnqueue(() => MainWindow?.ApplyTheme(Services.Settings.ThemeStyle, Services.Settings.ColorMode));
         }
         catch (Exception exception)
         {

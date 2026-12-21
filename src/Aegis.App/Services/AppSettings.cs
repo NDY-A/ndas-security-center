@@ -2,12 +2,28 @@ using Aegis.Core.Models;
 
 namespace Aegis.App.Services;
 
+/// <summary>旧版设置文件里的 theme 字段取值（0=跟随系统，1=浅色，2=深色，3=Windows Defender），仅用于迁移。</summary>
 public enum AppThemePreference
 {
     System,
     Light,
     Dark,
     Defender
+}
+
+/// <summary>界面主题（调色板）。</summary>
+public enum AppThemeStyle
+{
+    Ndas,
+    Defender
+}
+
+/// <summary>黑暗/明亮模式。</summary>
+public enum AppColorMode
+{
+    System,
+    Light,
+    Dark
 }
 
 public sealed class AppSettings
@@ -39,7 +55,12 @@ public sealed class AppSettings
     public string InvestigationRemediateMode { get; set; } = "auto";
     public bool NotificationsEnabled { get; set; } = true;
     public bool AutoStartEnabled { get; set; }
-    public AppThemePreference Theme { get; set; } = AppThemePreference.System;
+    public AppThemeStyle ThemeStyle { get; set; } = AppThemeStyle.Ndas;
+    public AppColorMode ColorMode { get; set; } = AppColorMode.System;
+
+    /// <summary>旧版 theme 字段，加载时迁移到 ThemeStyle/ColorMode 后清空。</summary>
+    public AppThemePreference? Theme { get; set; }
+
     public long MaxFileSizeBytes { get; set; } = 512L * 1024 * 1024;
     public bool UseDefaultExclusions { get; set; } = true;
     public List<string> Exclusions { get; set; } = new();

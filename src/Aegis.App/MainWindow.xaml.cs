@@ -22,6 +22,7 @@ public sealed partial class MainWindow : Window
     private const int WM_COPYGLOBALDATA = 0x0049;
     private const int MSGFLT_ALLOW = 1;
     private const int GWLP_WNDPROC = -4;
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
     private delegate IntPtr WindowProc(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
 
@@ -30,8 +31,12 @@ public sealed partial class MainWindow : Window
     private AppWindow? _appWindow;
     private bool _exitRequested;
     private bool _trayHintShown;
+    private bool _themeInitialized;
     private IntPtr _previousWindowProc;
     private WindowProc? _windowProcDelegate;
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -68,7 +73,26 @@ public sealed partial class MainWindow : Window
         TrySetIcon();
         InitializeTrayIcon();
         EnableElevatedFileDrop();
+        if (Content is FrameworkElement themeRoot)
+        {
+            themeRoot.ActualThemeChanged += (sender, _) => UpdateTitleBarTheme(sender.ActualTheme);
+        }
+
         Closed += OnClosed;
+    }
+
+    private void UpdateTitleBarTheme(ElementTheme actualTheme)
+    {
+        try
+        {
+            var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            var dark = actualTheme == ElementTheme.Dark ? 1 : 0;
+            _ = DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+        }
+        catch
+        {
+            // Title bar theming is best-effort.
+        }
     }
 
     private void RootGrid_DragOver(object sender, DragEventArgs e)
@@ -144,7 +168,8 @@ public sealed partial class MainWindow : Window
 
         if (started > 0)
         {
-            NavigateTo("scan");
+            // NDAS 主题没有独立的“病毒和威胁防护”页，扫描结果在首页“扫描结果”区实时展示。
+            NavigateTo(App.Services.Settings.ThemeStyle == AppThemeStyle.Defender ? "scan" : "dashboard");
             ShowGlobalMessage(InfoBarSeverity.Informational, "已开始扫描",
                 $"拖入的 {started} 个目标已加入扫描队列。");
         }
@@ -247,12 +272,24 @@ public sealed partial class MainWindow : Window
         _suppressNavigation = true;
         try
         {
+            ApplyNavForTheme(App.Services.Settings.ThemeStyle);
             Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => item.Tag as string == "dashboard");
-            ContentFrame.Navigate(typeof(DashboardPage));
+            ContentFrame.Navigate(ResolvePage("dashboard") ?? typeof(DashboardPage));
         }
         finally
         {
             _suppressNavigation = false;
+        }
+    }
+
+    private void ApplyNavForTheme(AppThemeStyle style)
+    {
+        var scanItem = Nav.MenuItems.OfType<NavigationViewItem>()
+            .FirstOrDefault(item => string.Equals(item.Tag as string, "scan", StringComparison.OrdinalIgnoreCase));
+        if (scanItem is not null)
+        {
+            // NDAS 主题的首页自带扫描区，不显示独立的“病毒和威胁防护”页入口。
+            scanItem.Visibility = style == AppThemeStyle.Defender ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -307,29 +344,66 @@ public sealed partial class MainWindow : Window
         GlobalInfo.IsOpen = true;
     }
 
-    public void ApplyTheme(AppThemePreference theme)
+    public void ApplyTheme(AppThemeStyle style, AppColorMode colorMode)
     {
-        ThemeManager.ApplyDefenderPalette(theme == AppThemePreference.Defender);
+        ThemeManager.ApplyDefenderPalette(style == AppThemeStyle.Defender);
+        ApplyNavForTheme(style);
 
         if (Content is FrameworkElement root)
         {
-            root.RequestedTheme = theme switch
+            var target = style == AppThemeStyle.Defender
+                ? ElementTheme.Dark
+                : colorMode switch
+                {
+                    AppColorMode.Light => ElementTheme.Light,
+                    AppColorMode.Dark => ElementTheme.Dark,
+                    _ => ElementTheme.Default
+                };
+
+            var systemDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
+            var expected = target == ElementTheme.Default
+                ? (systemDark ? ElementTheme.Dark : ElementTheme.Light)
+                : target;
+
+            if (expected == root.ActualTheme && (_themeInitialized || style == AppThemeStyle.Defender))
             {
-                AppThemePreference.Light => ElementTheme.Light,
-                AppThemePreference.Dark or AppThemePreference.Defender => ElementTheme.Dark,
-                _ => ElementTheme.Default
-            };
+                // 实际明暗没变时 ThemeResource 不会重新解析（例如深色系统下 NDAS ↔ Defender 调色板切换），
+                // 先翻到相反主题再切回，强制整棵可视化树的主题资源刷新。
+                root.RequestedTheme = expected == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+                DispatcherQueue.TryEnqueue(() => root.RequestedTheme = target);
+            }
+            else
+            {
+                root.RequestedTheme = target;
+            }
+
+            _themeInitialized = true;
+            UpdateTitleBarTheme(root.ActualTheme);
         }
 
         if (ContentFrame.Content?.GetType() is { } currentPage)
         {
-            ContentFrame.Navigate(currentPage);
+            if (currentPage == typeof(ScanPage) && style != AppThemeStyle.Defender)
+            {
+                // NDAS 主题下没有独立的“病毒和威胁防护”页，回到首页。
+                NavigateTo("dashboard");
+            }
+            else if (currentPage == typeof(DashboardPage) || currentPage == typeof(NdasDashboardPage))
+            {
+                // 主页随主题切换新旧布局，重新按当前主题解析目标页。
+                ContentFrame.Navigate(ResolvePage("dashboard") ?? currentPage);
+            }
+            else
+            {
+                ContentFrame.Navigate(currentPage);
+            }
         }
     }
 
-    private static Type? ResolvePage(string tag) => tag switch
+    private Type? ResolvePage(string tag) => tag switch
     {
-        "dashboard" => typeof(DashboardPage),
+        // NDAS 主题：旧版首页（大横幅 + 安全智能/云安全/自动化三卡 + 扫描区）；Defender 主题：新版卡片主页。
+        "dashboard" => App.Services.Settings.ThemeStyle == AppThemeStyle.Defender ? typeof(DashboardPage) : typeof(NdasDashboardPage),
         "scan" => typeof(ScanPage),
         "history" => typeof(ProtectionHistoryPage),
         "providers" => typeof(ProvidersPage),
