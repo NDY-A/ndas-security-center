@@ -947,11 +947,39 @@ public sealed partial class ProtectionHost : IDisposable
         _queue?.Writer.TryWrite(new ScanWorkItem(path, processId, processStartTime));
     }
 
+    // In-progress download files (FDM/Chrome/Opera/Firefox and friends) are
+    // preallocated to full size while still zero-filled or partially written:
+    // the length looks stable but content is incomplete, Authenticode ends up
+    // HashMismatch and the "signed host tamper" heuristics fire on legitimate
+    // installers. The final file is scanned when the rename event lands.
+    private static readonly string[] InProgressDownloadSuffixes =
+    {
+        ".fdmdownload", ".crdownload", ".opdownload", ".part", ".partial", ".download", ".dtapart"
+    };
+
+    private static bool IsInProgressDownloadName(string path)
+    {
+        foreach (var suffix in InProgressDownloadSuffixes)
+        {
+            if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private bool ShouldScan(string path)
     {
         try
         {
             if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            if (IsInProgressDownloadName(path))
             {
                 return false;
             }
