@@ -63,8 +63,8 @@ HIPS 为 `src/Aegis.Hips`，ML 托管桥为 `src/Aegis.ML`，原生特征提取�
 
 ## 安装与卸载
 
-从 [Releases](../../releases) 下载 `NDAS-rs_p0.0.14.0a-win-x64.msi`（完整版）或
-`NDAS-rs_p0.0.14.0a-noagent-win-x64.msi`（不含 AI 决策 Agent，体积更小），右键以管理员
+从 [Releases](../../releases) 下载最新版 `NDAS-*-win-x64.msi`（完整版）或
+`NDAS-*-noagent-win-x64.msi`（不含 AI 决策 Agent，体积更小），右键以管理员
 安装。未签名包会触发 SmartScreen，请确认来源后继续。
 
 **卸载**：自保护守卫运行时无法在正常模式卸载。请进入安全模式后在
