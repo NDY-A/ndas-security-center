@@ -1,0 +1,4 @@
+LIBRARY NdasAmsi
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow   PRIVATE

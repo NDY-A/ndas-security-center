@@ -30,6 +30,7 @@
         <Directory Id="AGENTFOLDER" Name="Agent" />
 <?endif ?>
         <Directory Id="GUARDFOLDER" Name="Guard" />
+        <Directory Id="AMSIFOLDER" Name="Amsi" />
       </Directory>
     </StandardDirectory>
 
@@ -47,6 +48,7 @@
       <ComponentGroupRef Id="AgentFiles" />
 <?endif ?>
       <ComponentGroupRef Id="GuardFiles" />
+      <ComponentGroupRef Id="AmsiFiles" />
       <ComponentGroupRef Id="Shortcuts" />
     </Feature>
 
@@ -126,6 +128,35 @@
                         Account="LocalSystem"
                         Vital="yes" />
         <ServiceControl Id="NdasGuardServiceControl" Name="NdasGuard" Stop="uninstall" Remove="uninstall" Wait="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="AmsiFiles" Directory="AMSIFOLDER">
+      <Component Id="AmsiComponent" Guid="*">
+        <File Id="NdasAmsi64Dll" Source="$(var.AmsiDir)\NdasAmsi64.dll" KeyPath="yes" />
+        <File Id="NdasAmsi32Dll" Source="$(var.AmsiDir)\NdasAmsi32.dll" />
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\CLSID\{811EE127-60E7-4675-87F9-BBAF36BA1004}">
+          <RegistryValue Type="string" Value="NDAS AMSI Provider" />
+          <RegistryKey Key="InprocServer32">
+            <RegistryValue Type="string" Value="&quot;[AMSIFOLDER]NdasAmsi64.dll&quot;" />
+            <RegistryValue Name="ThreadingModel" Type="string" Value="Both" />
+          </RegistryKey>
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Microsoft\AMSI\Providers\{811EE127-60E7-4675-87F9-BBAF36BA1004}">
+          <RegistryValue Type="string" Value="" />
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="SOFTWARE\WOW6432Node\Classes\CLSID\{811EE127-60E7-4675-87F9-BBAF36BA1004}">
+          <RegistryValue Type="string" Value="NDAS AMSI Provider" />
+          <RegistryKey Key="InprocServer32">
+            <RegistryValue Type="string" Value="&quot;[AMSIFOLDER]NdasAmsi32.dll&quot;" />
+            <RegistryValue Name="ThreadingModel" Type="string" Value="Both" />
+          </RegistryKey>
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="SOFTWARE\WOW6432Node\Microsoft\AMSI\Providers\{811EE127-60E7-4675-87F9-BBAF36BA1004}">
+          <RegistryValue Type="string" Value="" />
+        </RegistryKey>
       </Component>
     </ComponentGroup>
   </Fragment>

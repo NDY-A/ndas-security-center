@@ -21,6 +21,7 @@ $msiSuffix = if ($WithoutAgent) { '-noagent' } else { '' }
 $msiPath = Join-Path $root "dist\NDAS-$DisplayVersion$msiSuffix-win-x64.msi"
 
 $guardDir = Join-Path $root 'dist\guard'
+$amsiDir = Join-Path $root 'dist\amsi'
 
 $python = Get-Command python -ErrorAction SilentlyContinue
 if ($python) {
@@ -43,6 +44,14 @@ if (Test-Path -LiteralPath $guardBuild) {
     & $guardBuild -Config $Configuration
     New-Item -ItemType Directory -Force -Path $guardDir | Out-Null
     Copy-Item -LiteralPath (Join-Path $root 'native\NdasGuard\build\NdasGuard.exe') -Destination $guardDir -Force
+}
+
+$amsiBuild = Join-Path $root 'native\NdasAmsi\build.ps1'
+if (Test-Path -LiteralPath $amsiBuild) {
+    & $amsiBuild -Config $Configuration
+    New-Item -ItemType Directory -Force -Path $amsiDir | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root 'native\NdasAmsi\build\x64\NdasAmsi.dll') -Destination (Join-Path $amsiDir 'NdasAmsi64.dll') -Force
+    Copy-Item -LiteralPath (Join-Path $root 'native\NdasAmsi\build\x86\NdasAmsi.dll') -Destination (Join-Path $amsiDir 'NdasAmsi32.dll') -Force
 }
 
 if (-not $SkipSandboxPrepare) {
@@ -109,6 +118,7 @@ wix build (Join-Path $installerDir 'NDAS.wxs') `
     -d "AgentDir=$agentDir" `
     -d "IncludeAgent=$([int]$includeAgent)" `
     -d "GuardDir=$guardDir" `
+    -d "AmsiDir=$amsiDir" `
     -d "LicenseRtf=$licenseRtf" `
     -pdbtype none `
     -o $msiPath

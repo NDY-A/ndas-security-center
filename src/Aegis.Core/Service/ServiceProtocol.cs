@@ -3,6 +3,7 @@ namespace Aegis.Core.Service;
 public static class ServiceProtocol
 {
     public const string PipeName = "NDAS.Service.v1";
+    public const string AmsiPipeName = "NDAS.Amsi.v1";
     public const string WindowsServiceName = "NDASService";
     public const string WindowsServiceDisplayName = "NDAS 防护服务";
 }

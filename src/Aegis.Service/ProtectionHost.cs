@@ -42,6 +42,7 @@ public sealed partial class ProtectionHost : IDisposable
     private Channel<ScanWorkItem>? _queue;
     private Task? _workers;
     private IpcServer? _ipc;
+    private AmsiPipeServer? _amsiPipe;
     private Timer? _signatureTimer;
     private long _scannedFiles;
     private long _threatsFound;
@@ -142,6 +143,10 @@ public sealed partial class ProtectionHost : IDisposable
         ApplyAgentState();
         _ipc = new IpcServer(this);
         _ = _ipc.StartAsync(_cancellation.Token);
+        _amsiPipe = new AmsiPipeServer(
+            () => Volatile.Read(ref _snapshot),
+            () => _settings.AllowedHashes);
+        _ = _amsiPipe.StartAsync(_cancellation.Token);
     }
 
     public async Task StopAsync()
