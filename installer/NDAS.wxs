@@ -134,7 +134,7 @@
 
   <Fragment>
     <ComponentGroup Id="AmsiFiles" Directory="AMSIFOLDER">
-      <Component Id="AmsiComponent" Guid="*">
+      <Component Id="AmsiComponent" Guid="{041EBC59-BBB1-4B07-BB8B-98D41AB34463}">
         <File Id="NdasAmsi64Dll" Source="$(var.AmsiDir)\NdasAmsi64.dll" KeyPath="yes" />
         <File Id="NdasAmsi32Dll" Source="$(var.AmsiDir)\NdasAmsi32.dll" />
         <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\CLSID\{811EE127-60E7-4675-87F9-BBAF36BA1004}">
