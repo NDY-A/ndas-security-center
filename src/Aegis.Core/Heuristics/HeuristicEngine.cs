@@ -86,13 +86,31 @@ public sealed class HeuristicEngine
                 var archiveAnalysis = JavaArchiveInspector.Analyze(path, _signatures, cancellationToken);
                 findings.AddRange(archiveAnalysis.Findings);
                 notes.AddRange(archiveAnalysis.Notes);
+                indicators = archiveAnalysis.Indicators;
                 notes.Add("ZIP/JAR 归档已完成递归解包检查（条目哈希比对、.class 特征、嵌套归档）。");
+            }
+            else if (MsiArchiveInspector.LooksLikeMsi(sample.Bytes))
+            {
+                var msiAnalysis = MsiArchiveInspector.Analyze(path, _signatures, cancellationToken);
+                findings.AddRange(msiAnalysis.Findings);
+                notes.AddRange(msiAnalysis.Notes);
+                indicators = msiAnalysis.Indicators;
+                notes.Add("MSI 归档已完成递归解包检查（内嵌文件哈希比对、CAB 流式解包、嵌套归档）。");
+            }
+            else if (CabinetArchiveInspector.LooksLikeCab(sample.Bytes))
+            {
+                var cabAnalysis = CabinetArchiveInspector.Analyze(path, _signatures, cancellationToken);
+                findings.AddRange(cabAnalysis.Findings);
+                notes.AddRange(cabAnalysis.Notes);
+                indicators = cabAnalysis.Indicators;
+                notes.Add("CAB 归档已完成递归解包检查（文件哈希比对、嵌套归档）。");
             }
             else
             {
                 notes.Add("该归档格式当前只做文件哈希与 YARA 匹配，尚未递归解包。");
             }
 
+            AddNetworkIndicatorDetection(indicators, findings);
             return new HeuristicAnalysis(kind, findings, indicators, peInfo, notes);
         }
 
@@ -152,26 +170,33 @@ public sealed class HeuristicEngine
         }
 
         indicators = NetworkIndicatorExtractor.Extract(text, _signatures.Domains, _signatures.IpAddresses);
-        if (indicators.Count > 0)
-        {
-            var domainCount = indicators.Count(x => x.Kind == IndicatorKind.Domain);
-            var ipCount = indicators.Count - domainCount;
-            var networkScore = Math.Min(75, domainCount * 30 + ipCount * 25);
-            findings.Add(new Detection
-            {
-                RuleId = "Heur.Network.KnownC2",
-                Name = "IOC:Win32/Blocklist",
-                Description = "文件内容包含恶意出站阻断清单中的域名或 IP，常见于下载器、RAT 或钓鱼落地页。",
-                Score = networkScore,
-                Severity = networkScore >= 25 ? ThreatSeverity.High : ThreatSeverity.Medium,
-                Source = DetectionSource.Heuristic,
-                Evidence = string.Join(", ", indicators.Select(x => x.Value).Distinct().Take(5))
-            });
-        }
+        AddNetworkIndicatorDetection(indicators, findings);
 
         ApplyGatedYara(sample.Bytes, kind, peInfo, yaraGateScore, findings, notes);
 
         return new HeuristicAnalysis(kind, findings, indicators, peInfo, notes);
+    }
+
+    private static void AddNetworkIndicatorDetection(IReadOnlyList<NetworkIndicator> indicators, List<Detection> findings)
+    {
+        if (indicators.Count == 0)
+        {
+            return;
+        }
+
+        var domainCount = indicators.Count(x => x.Kind == IndicatorKind.Domain);
+        var ipCount = indicators.Count - domainCount;
+        var networkScore = Math.Min(75, domainCount * 30 + ipCount * 25);
+        findings.Add(new Detection
+        {
+            RuleId = "Heur.Network.KnownC2",
+            Name = "IOC:Win32/Blocklist",
+            Description = "文件内容包含恶意出站阻断清单中的域名或 IP，常见于下载器、RAT 或钓鱼落地页。",
+            Score = networkScore,
+            Severity = networkScore >= 25 ? ThreatSeverity.High : ThreatSeverity.Medium,
+            Source = DetectionSource.Heuristic,
+            Evidence = string.Join(", ", indicators.Select(x => x.Value).Distinct().Take(5))
+        });
     }
 
     private void ApplyGatedYara(byte[] data, FileKind kind, PeFileInfo? peInfo, int gateScore,

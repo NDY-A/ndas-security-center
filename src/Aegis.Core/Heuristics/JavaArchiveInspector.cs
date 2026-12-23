@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text;
 using Aegis.Core.Models;
 using Aegis.Core.Signatures;
@@ -8,26 +7,17 @@ namespace Aegis.Core.Heuristics;
 
 public sealed record JavaArchiveAnalysis(
     IReadOnlyList<Detection> Findings,
+    IReadOnlyList<NetworkIndicator> Indicators,
     IReadOnlyList<string> Notes);
 
 public static class JavaArchiveInspector
 {
-    private const int MaxEntries = 4000;
-    private const long MaxEntryBytes = 8L * 1024 * 1024;
-    private const long MaxHashEntryBytes = 64L * 1024 * 1024;
-    private const long MaxTotalDecompressed = 96L * 1024 * 1024;
-    private const int MaxDepth = 2;
     private const int MaxClassStrings = 12000;
 
     private static readonly HashSet<string> ExecutableEntryExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".exe", ".dll", ".sys", ".scr", ".cpl", ".com", ".pif", ".ps1", ".bat", ".cmd",
         ".vbs", ".vbe", ".js", ".jse", ".hta", ".lnk", ".msi", ".msp"
-    };
-
-    private static readonly HashSet<string> NestedArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jar", ".zip", ".war", ".ear"
     };
 
     public static bool LooksLikeZip(ReadOnlySpan<byte> header)
@@ -47,7 +37,7 @@ public static class JavaArchiveInspector
     {
         var findings = new List<Detection>();
         var notes = new List<string>();
-        var state = new ScanState(signatures);
+        var state = new ArchiveScanState(signatures);
 
         try
         {
@@ -59,181 +49,105 @@ public static class JavaArchiveInspector
         catch (InvalidDataException)
         {
             notes.Add("ZIP/JAR 结构无法解析（加密或损坏），已跳过递归检查。");
-            return new JavaArchiveAnalysis(findings, notes);
+            return new JavaArchiveAnalysis(findings, state.Indicators, notes);
         }
         catch (IOException)
         {
             notes.Add("读取归档内容失败，已跳过递归检查。");
-            return new JavaArchiveAnalysis(findings, notes);
+            return new JavaArchiveAnalysis(findings, state.Indicators, notes);
         }
 
-        findings.AddRange(state.BuildFindings());
-        notes.AddRange(state.BuildNotes());
-        return new JavaArchiveAnalysis(findings, notes);
+        findings.AddRange(state.BuildCommonFindings());
+        findings.AddRange(BuildClassFindings(state));
+        notes.AddRange(state.BuildNotes("ZIP/JAR"));
+        return new JavaArchiveAnalysis(findings, state.Indicators, notes);
     }
 
-    private sealed record EntryReadResult(
-        byte[]? Content, string? Sha256, string? Md5, string? Sha1, bool TooLarge);
-
-    private sealed class ScanState
+    internal static void InspectZipBytes(byte[] content, string displayName, int depth, ArchiveScanState state,
+        CancellationToken cancellationToken)
     {
-        public ScanState(SignatureSnapshot signatures) => Signatures = signatures;
-
-        public SignatureSnapshot Signatures { get; }
-        public int EntriesInspected { get; set; }
-        public int EntriesSkippedLarge { get; set; }
-        public int EntriesFailed { get; set; }
-        public long TotalBytes { get; set; }
-        public bool HitLimit { get; set; }
-        public List<string> ExecutableEntryNames { get; } = new();
-        public int ExecutableEntryCount { get; set; }
-        public bool HashMatched { get; set; }
-        public string? HashEvidence { get; set; }
-        public string? HashThreatName { get; set; }
-        public Dictionary<string, ClassRuleHit> ClassHits { get; } = new(StringComparer.Ordinal);
-
-        public void AddClassHit(string ruleId, string entryName)
+        try
         {
-            if (!ClassHits.TryGetValue(ruleId, out var hit))
-            {
-                hit = new ClassRuleHit();
-                ClassHits[ruleId] = hit;
-            }
-
-            hit.Count++;
-            if (hit.SampleEntries.Count < 3)
-            {
-                hit.SampleEntries.Add(entryName);
-            }
+            using var nestedStream = new MemoryStream(content, writable: false);
+            using var nested = new ZipArchive(nestedStream, ZipArchiveMode.Read, leaveOpen: false);
+            InspectArchive(nested, displayName + "!", depth, state, cancellationToken);
         }
-
-        public sealed class ClassRuleHit
+        catch (InvalidDataException)
         {
-            public int Count { get; set; }
-            public List<string> SampleEntries { get; } = new();
-        }
-
-        public List<Detection> BuildFindings()
-        {
-            var findings = new List<Detection>();
-
-            if (HashMatched && !string.IsNullOrWhiteSpace(HashThreatName))
-            {
-                findings.Add(new Detection
-                {
-                    RuleId = "Sig.病毒库.ArchiveEntry",
-                    Name = HashThreatName!,
-                    Description = $"ZIP/JAR 内嵌文件命中病毒库定义：{HashThreatName}。",
-                    Score = 100,
-                    Severity = ThreatSeverity.Critical,
-                    Source = DetectionSource.Hash,
-                    Evidence = HashEvidence
-                });
-            }
-
-            if (ClassHits.TryGetValue("Heur.Java.RatCombo", out var rat))
-            {
-                findings.Add(new Detection
-                {
-                    RuleId = "Heur.Java.RatCombo",
-                    Name = "Heur:Java/RemoteCommandExecution",
-                    Description = "Java 类同时包含进程执行（Runtime/ProcessBuilder）与命令解释器字符串或原生套接字调用，符合远程命令执行/反弹 shell 特征。",
-                    Score = 90,
-                    Severity = ThreatSeverity.Critical,
-                    Source = DetectionSource.Heuristic,
-                    Evidence = string.Join(", ", rat.SampleEntries)
-                });
-            }
-
-            if (ClassHits.TryGetValue("Heur.Java.CommandCradle", out var cradle))
-            {
-                findings.Add(new Detection
-                {
-                    RuleId = "Heur.Java.CommandCradle",
-                    Name = "Heur:Java/CommandDownloadCradle",
-                    Description = "Java 类同时包含系统命令字符串与网络地址，疑似命令下载/执行链。",
-                    Score = 45,
-                    Severity = ThreatSeverity.High,
-                    Source = DetectionSource.Heuristic,
-                    Evidence = string.Join(", ", cradle.SampleEntries)
-                });
-            }
-
-            if (ClassHits.TryGetValue("Heur.Java.RemoteClassLoader", out var loader))
-            {
-                findings.Add(new Detection
-                {
-                    RuleId = "Heur.Java.RemoteClassLoader",
-                    Name = "Heur:Java/RemoteClassLoading",
-                    Description = "Java 类使用 URLClassLoader/defineClass 并带有网络地址，疑似远程加载字节码。",
-                    Score = 35,
-                    Severity = ThreatSeverity.Medium,
-                    Source = DetectionSource.Heuristic,
-                    Evidence = string.Join(", ", loader.SampleEntries)
-                });
-            }
-
-            if (ClassHits.TryGetValue("Heur.Java.ProcessExec", out var exec))
-            {
-                findings.Add(new Detection
-                {
-                    RuleId = "Heur.Java.ProcessExec",
-                    Name = "Heur:Java/ProcessExec",
-                    Description = "Java 类包含进程执行调用（Runtime.exec/ProcessBuilder），单独出现不构成判定。",
-                    Score = 22,
-                    Severity = ThreatSeverity.Medium,
-                    Source = DetectionSource.Heuristic,
-                    Evidence = string.Join(", ", exec.SampleEntries)
-                });
-            }
-
-            if (ExecutableEntryCount > 0)
-            {
-                findings.Add(new Detection
-                {
-                    RuleId = "Heur.Archive.ExecutableEntry",
-                    Name = "Heur:Archive/ExecutableEntries",
-                    Description = "压缩包内包含可执行文件或脚本条目，可能是投放载体。",
-                    Score = 25,
-                    Severity = ThreatSeverity.Medium,
-                    Source = DetectionSource.Heuristic,
-                    Evidence = $"{ExecutableEntryCount} 个: " + string.Join(", ", ExecutableEntryNames)
-                });
-            }
-
-            return findings;
-        }
-
-        public List<string> BuildNotes()
-        {
-            var notes = new List<string>();
-            notes.Add($"ZIP/JAR 递归检查 {EntriesInspected} 个条目（解压 {TotalBytes / 1024} KB）。");
-            if (EntriesSkippedLarge > 0)
-            {
-                notes.Add($"{EntriesSkippedLarge} 个大条目超过内容检查上限，已跳过内容分析（哈希已比对）。");
-            }
-
-            if (EntriesFailed > 0)
-            {
-                notes.Add($"{EntriesFailed} 个条目无法解压（可能加密或损坏）。");
-            }
-
-            if (HitLimit)
-            {
-                notes.Add("归档条目数或解压总量达到上限，后续条目未检查。");
-            }
-
-            return notes;
+            // Not a valid zip despite the extension; the entry was already hash-checked.
         }
     }
 
-    private static void InspectArchive(ZipArchive archive, string prefix, int depth, ScanState state,
+    private static List<Detection> BuildClassFindings(ArchiveScanState state)
+    {
+        var findings = new List<Detection>();
+
+        if (state.ClassHits.TryGetValue("Heur.Java.RatCombo", out var rat))
+        {
+            findings.Add(new Detection
+            {
+                RuleId = "Heur.Java.RatCombo",
+                Name = "Heur:Java/RemoteCommandExecution",
+                Description = "Java 类同时包含进程执行（Runtime/ProcessBuilder）与命令解释器字符串或原生套接字调用，符合远程命令执行/反弹 shell 特征。",
+                Score = 90,
+                Severity = ThreatSeverity.Critical,
+                Source = DetectionSource.Heuristic,
+                Evidence = string.Join(", ", rat.SampleEntries)
+            });
+        }
+
+        if (state.ClassHits.TryGetValue("Heur.Java.CommandCradle", out var cradle))
+        {
+            findings.Add(new Detection
+            {
+                RuleId = "Heur.Java.CommandCradle",
+                Name = "Heur:Java/CommandDownloadCradle",
+                Description = "Java 类同时包含系统命令字符串与网络地址，疑似命令下载/执行链。",
+                Score = 45,
+                Severity = ThreatSeverity.High,
+                Source = DetectionSource.Heuristic,
+                Evidence = string.Join(", ", cradle.SampleEntries)
+            });
+        }
+
+        if (state.ClassHits.TryGetValue("Heur.Java.RemoteClassLoader", out var loader))
+        {
+            findings.Add(new Detection
+            {
+                RuleId = "Heur.Java.RemoteClassLoader",
+                Name = "Heur:Java/RemoteClassLoading",
+                Description = "Java 类使用 URLClassLoader/defineClass 并带有网络地址，疑似远程加载字节码。",
+                Score = 35,
+                Severity = ThreatSeverity.Medium,
+                Source = DetectionSource.Heuristic,
+                Evidence = string.Join(", ", loader.SampleEntries)
+            });
+        }
+
+        if (state.ClassHits.TryGetValue("Heur.Java.ProcessExec", out var exec))
+        {
+            findings.Add(new Detection
+            {
+                RuleId = "Heur.Java.ProcessExec",
+                Name = "Heur:Java/ProcessExec",
+                Description = "Java 类包含进程执行调用（Runtime.exec/ProcessBuilder），单独出现不构成判定。",
+                Score = 22,
+                Severity = ThreatSeverity.Medium,
+                Source = DetectionSource.Heuristic,
+                Evidence = string.Join(", ", exec.SampleEntries)
+            });
+        }
+
+        return findings;
+    }
+
+    private static void InspectArchive(ZipArchive archive, string prefix, int depth, ArchiveScanState state,
         CancellationToken cancellationToken)
     {
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (state.EntriesInspected >= MaxEntries || state.TotalBytes >= MaxTotalDecompressed)
+            if (state.LimitReached)
             {
                 state.HitLimit = true;
                 return;
@@ -246,19 +160,32 @@ public static class JavaArchiveInspector
 
             var displayName = prefix + entry.FullName;
             var extension = Path.GetExtension(entry.FullName);
-            if (ExecutableEntryExtensions.Contains(extension))
+            var executableByExtension = ExecutableEntryExtensions.Contains(extension);
+
+            // 超出内容缓冲上限的大条目（例：ZIP 里的 151MB MSI）：若头部是嵌套归档，
+            // 单趟「边哈希边落盘」，再从临时文件深挖内部。
+            if (depth < ArchiveScanState.MaxDepth && entry.Length > state.MaxEntryBytes &&
+                TryPeekNestedHeader(entry))
             {
-                state.ExecutableEntryCount++;
-                if (state.ExecutableEntryNames.Count < 5)
+                if (executableByExtension)
                 {
-                    state.ExecutableEntryNames.Add(displayName);
+                    state.AddExecutableEntry(displayName);
                 }
+
+                TryInspectLargeNested(entry, displayName, depth, state, cancellationToken);
+                continue;
             }
 
-            EntryReadResult result;
+            if (executableByExtension)
+            {
+                state.AddExecutableEntry(displayName);
+            }
+
+            ArchiveEntryReadResult result;
             try
             {
-                result = ReadEntry(entry, state);
+                using var entryStream = entry.Open();
+                result = ArchiveEntryReader.Read(entryStream, state, cancellationToken);
             }
             catch (InvalidDataException)
             {
@@ -277,11 +204,7 @@ public static class JavaArchiveInspector
             }
 
             state.EntriesInspected++;
-
-            if (!state.HashMatched && result.Sha256 is not null)
-            {
-                TryMatchEntryHash(result, displayName, state);
-            }
+            state.TryMatchEntryHash(result, displayName);
 
             var content = result.Content;
             if (content is null || content.Length == 0)
@@ -289,97 +212,109 @@ public static class JavaArchiveInspector
                 continue;
             }
 
+            if (!executableByExtension && ArchivePayloadInspector.LooksLikeExecutableContent(result.Header))
+            {
+                state.AddExecutableEntry(displayName);
+            }
+
             if (extension.Equals(".class", StringComparison.OrdinalIgnoreCase))
             {
                 AnalyzeClassFile(content, displayName, state);
+                continue;
             }
-            else if (depth < MaxDepth &&
-                     (NestedArchiveExtensions.Contains(extension) || LooksLikeZip(content)))
-            {
-                try
-                {
-                    using var nestedStream = new MemoryStream(content, writable: false);
-                    using var nested = new ZipArchive(nestedStream, ZipArchiveMode.Read, leaveOpen: false);
-                    InspectArchive(nested, displayName + "!", depth + 1, state, cancellationToken);
-                }
-                catch (InvalidDataException)
-                {
-                    // Not a valid zip despite the extension; the entry was already hash-checked.
-                }
-            }
+
+            ArchivePayloadInspector.Inspect(content, displayName, depth, state, cancellationToken);
         }
     }
 
-    private static EntryReadResult ReadEntry(ZipArchiveEntry entry, ScanState state)
+    private static bool IsNestedArchiveHeader(ReadOnlySpan<byte> header) =>
+        LooksLikeZip(header) || CompoundFile.LooksLikeCompoundFile(header) || CabinetArchive.LooksLikeCab(header);
+
+    private static bool TryPeekNestedHeader(ZipArchiveEntry entry)
     {
-        using var stream = entry.Open();
-        using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-        using var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        using var buffer = new MemoryStream(entry.Length > 0 && entry.Length <= MaxEntryBytes ? (int)entry.Length : 4096);
-
-        var chunk = new byte[64 * 1024];
-        long entryBytes = 0;
-        var tooLarge = false;
-        while (true)
+        try
         {
-            var read = stream.Read(chunk, 0, chunk.Length);
-            if (read <= 0)
+            using var stream = entry.Open();
+            var header = new byte[8];
+            var read = 0;
+            while (read < header.Length)
             {
-                break;
-            }
-
-            entryBytes += read;
-            state.TotalBytes += read;
-            if (entryBytes > MaxHashEntryBytes || state.TotalBytes >= MaxTotalDecompressed)
-            {
-                state.HitLimit |= state.TotalBytes >= MaxTotalDecompressed;
-                tooLarge = true;
-                return new EntryReadResult(null, null, null, null, true);
-            }
-
-            sha256.AppendData(chunk, 0, read);
-            md5.AppendData(chunk, 0, read);
-            sha1.AppendData(chunk, 0, read);
-
-            if (!tooLarge)
-            {
-                if (buffer.Length + read > MaxEntryBytes)
+                var count = stream.Read(header, read, header.Length - read);
+                if (count <= 0)
                 {
-                    tooLarge = true;
-                    buffer.SetLength(0);
+                    break;
                 }
-                else
-                {
-                    buffer.Write(chunk, 0, read);
-                }
+
+                read += count;
             }
+
+            return IsNestedArchiveHeader(header.AsSpan(0, read));
         }
-
-        return new EntryReadResult(
-            tooLarge ? null : buffer.ToArray(),
-            Convert.ToHexString(sha256.GetHashAndReset()).ToLowerInvariant(),
-            Convert.ToHexString(md5.GetHashAndReset()).ToLowerInvariant(),
-            Convert.ToHexString(sha1.GetHashAndReset()).ToLowerInvariant(),
-            tooLarge);
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
-    private static void TryMatchEntryHash(EntryReadResult entry, string displayName, ScanState state)
+    private static void TryInspectLargeNested(ZipArchiveEntry entry, string displayName, int depth,
+        ArchiveScanState state, CancellationToken cancellationToken)
     {
-        if (!state.Signatures.TryMatchHash(entry.Sha256!, entry.Md5, entry.Sha1, out var signature, out _) ||
-            signature is null)
+        try
         {
-            return;
-        }
+            var tempPath = Path.Combine(Path.GetTempPath(), "ndas-archive-" + Guid.NewGuid().ToString("N") + ".tmp");
+            using var spool = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
+                64 * 1024, FileOptions.DeleteOnClose);
 
-        state.HashMatched = true;
-        state.HashThreatName = string.IsNullOrWhiteSpace(signature.ThreatName)
-            ? signature.DisplayLabel
-            : signature.ThreatName;
-        state.HashEvidence = displayName + " (" + signature.DisplayLabel + ")";
+            ArchiveEntryReadResult result;
+            using (var input = entry.Open())
+            {
+                result = ArchiveEntryReader.Read(input, state, cancellationToken, long.MaxValue, spool);
+            }
+
+            if (result.TooLarge)
+            {
+                state.EntriesSkippedLarge++;
+            }
+
+            state.EntriesInspected++;
+            state.TryMatchEntryHash(result, displayName);
+
+            if (result.Sha256 is null || spool.Length == 0)
+            {
+                // 超限中止，未读完整个条目，不做嵌套检查。
+                return;
+            }
+
+            spool.Position = 0;
+            if (CompoundFile.LooksLikeCompoundFile(result.Header))
+            {
+                MsiArchiveInspector.InspectCompound(spool, displayName + "!", depth + 1, state, cancellationToken);
+            }
+            else if (CabinetArchive.LooksLikeCab(result.Header))
+            {
+                CabinetArchiveInspector.InspectCab(spool, displayName + "!", depth + 1, state, cancellationToken);
+            }
+            else if (LooksLikeZip(result.Header))
+            {
+                using var nested = new ZipArchive(spool, ZipArchiveMode.Read, leaveOpen: true);
+                InspectArchive(nested, displayName + "!", depth + 1, state, cancellationToken);
+            }
+        }
+        catch (InvalidDataException)
+        {
+            state.EntriesFailed++;
+        }
+        catch (IOException)
+        {
+            state.EntriesFailed++;
+        }
     }
 
-    private static void AnalyzeClassFile(byte[] content, string displayName, ScanState state)
+    private static void AnalyzeClassFile(byte[] content, string displayName, ArchiveScanState state)
     {
         if (content.Length < 10 || content[0] != 0xCA || content[1] != 0xFE ||
             content[2] != 0xBA || content[3] != 0xBE)
