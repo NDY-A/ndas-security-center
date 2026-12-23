@@ -61,7 +61,7 @@ public sealed class AppSettings
     /// <summary>旧版 theme 字段，加载时迁移到 ThemeStyle/ColorMode 后清空。</summary>
     public AppThemePreference? Theme { get; set; }
 
-    public long MaxFileSizeBytes { get; set; } = 512L * 1024 * 1024;
+    public long MaxFileSizeBytes { get; set; } = 2L * 1024 * 1024 * 1024;
     public bool UseDefaultExclusions { get; set; } = true;
     public List<string> Exclusions { get; set; } = new();
     public List<string> AllowedHashes { get; set; } = new();

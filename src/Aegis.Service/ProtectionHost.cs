@@ -76,7 +76,7 @@ public sealed partial class ProtectionHost : IDisposable
         _exclusions = BuildExclusions();
         _scanOptions = new ScanOptions
         {
-            MaxFileSizeBytes = 512L * 1024 * 1024,
+            MaxFileSizeBytes = 2L * 1024 * 1024 * 1024,
             MaxDegreeOfParallelism = 1,
             RunHeuristics = true,
             QueryCloud = false,

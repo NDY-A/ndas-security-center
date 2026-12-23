@@ -344,7 +344,7 @@ public sealed class IdleScanService : IDisposable
         try
         {
             var info = new FileInfo(path);
-            if (!info.Exists || info.Length <= 0 || info.Length > 512L * 1024 * 1024)
+            if (!info.Exists || info.Length <= 0 || info.Length > 2L * 1024 * 1024 * 1024)
             {
                 return false;
             }

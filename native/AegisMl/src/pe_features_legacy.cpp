@@ -41,7 +41,7 @@ int QuerySignatureState(const wchar_t* path, bool hasSignatureDirectory) {
     return status == ERROR_SUCCESS ? 1 : 2;
 }
 
-constexpr uint64_t kMaxFileSize = 256ull * 1024 * 1024;
+constexpr uint64_t kMaxFileSize = 2ull * 1024 * 1024 * 1024;
 constexpr size_t kStringScanBytes = 96ull * 1024 * 1024;
 constexpr size_t kHistogramScanBytes = 256ull * 1024 * 1024;
 constexpr size_t kSectionEntropyBytes = 32ull * 1024 * 1024;

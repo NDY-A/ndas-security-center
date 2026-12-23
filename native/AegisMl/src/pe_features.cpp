@@ -18,7 +18,7 @@
 namespace aegis_ml {
 namespace {
 
-constexpr uint64_t kMaxFileSize = 256ull * 1024 * 1024;
+constexpr uint64_t kMaxFileSize = 2ull * 1024 * 1024 * 1024;
 constexpr uint64_t kSectionEntropyBytes = 64ull * 1024 * 1024;
 constexpr int kMaxSections = 96;
 constexpr int kMaxImportDlls = 200;

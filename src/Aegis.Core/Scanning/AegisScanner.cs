@@ -17,6 +17,8 @@ public sealed class AegisScanner
     private const int PuaThreshold = 80;
     private const int AttentionThreshold = 70;
     private const int CloudSuspiciousThreshold = 20;
+    // 超出 MaxFileSizeBytes 的文件仍做病毒库哈希匹配，但哈希读盘也有硬上限。
+    private const long HashMatchMaxFileBytes = 4L * 1024 * 1024 * 1024;
 
     private readonly ICloudReputationService _cloud;
     private readonly HeuristicEngine _heuristics;
@@ -49,9 +51,11 @@ public sealed class AegisScanner
             return SkippedResult(fullPath, fileInfo.Length, "跳过重解析点/符号链接，避免目录循环。", stopwatch.Elapsed);
         }
 
-        if (fileInfo.Length > options.MaxFileSizeBytes)
+        // 超过扫描大小上限的文件只做病毒库哈希匹配，不做启发式/ML。
+        var oversized = fileInfo.Length > options.MaxFileSizeBytes;
+        if (oversized && fileInfo.Length > HashMatchMaxFileBytes)
         {
-            return SkippedResult(fullPath, fileInfo.Length, $"文件超过扫描大小上限（{FormatBytes(options.MaxFileSizeBytes)}）。", stopwatch.Elapsed);
+            return SkippedResult(fullPath, fileInfo.Length, $"文件超过哈希匹配上限（{FormatBytes(HashMatchMaxFileBytes)}）。", stopwatch.Elapsed);
         }
 
         var hashed = await HashFileAsync(fullPath, cancellationToken).ConfigureAwait(false);
@@ -147,6 +151,13 @@ public sealed class AegisScanner
                 Source = DetectionSource.PathIoc,
                 Evidence = specialPath.Path
             });
+        }
+
+        if (oversized && detections.Count == 0)
+        {
+            return SkippedResult(fullPath, fileInfo.Length,
+                $"文件超过扫描大小上限（{FormatBytes(options.MaxFileSizeBytes)}），仅完成病毒库哈希匹配，未命中。",
+                stopwatch.Elapsed);
         }
 
         if (detections.Count == 0 && options.RunHeuristics)

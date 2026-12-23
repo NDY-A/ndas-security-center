@@ -87,7 +87,7 @@ public sealed record ScanProgress
 
 public sealed record ScanOptions
 {
-    public long MaxFileSizeBytes { get; init; } = 512L * 1024 * 1024;
+    public long MaxFileSizeBytes { get; init; } = 2L * 1024 * 1024 * 1024;
     public int MaxDegreeOfParallelism { get; init; } = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
     public bool RunHeuristics { get; init; } = true;
     public bool QueryCloud { get; init; } = true;
