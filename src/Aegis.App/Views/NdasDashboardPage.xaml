@@ -25,8 +25,6 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="4">
                     <TextBlock Text="威胁和防护状态" Style="{StaticResource AegisPageTitleStyle}" />
-                    <TextBlock Text="查看本机威胁和防护状态，并运行按需扫描。"
-                               Style="{StaticResource AegisSecondaryTextStyle}" />
                 </StackPanel>
                 <Border Grid.Column="1" Style="{StaticResource AegisPillStyle}" VerticalAlignment="Top">
                     <TextBlock Text="按需防护" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -109,7 +107,7 @@
                     </StackPanel>
 
                     <TextBlock x:Name="ContainmentHintText"
-                               Text="强力清除只针对正在运行的活动恶意软件。执行时会关闭当前会话中所有非系统必需进程（未保存的工作会丢失），持续清扫新进程，扫描系统关键位置，备份并修复一次引导，完成后强制关机；下次登录会自动打开 NDAS 并快速扫描。"
+                               Text="执行时会关闭所有非系统必需进程并强制关机，未保存的工作会丢失。"
                                Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
@@ -166,11 +164,7 @@
 
             <Border x:Name="ScanCard" Grid.Row="4" Style="{StaticResource AegisCardStyle}">
                 <StackPanel Spacing="14">
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="扫描" Style="{StaticResource AegisSectionTitleStyle}" />
-                        <TextBlock Text="哈希签名、启发式与云信誉三层检测，只读扫描，不自动处置文件。"
-                                   Style="{StaticResource AegisCaptionStyle}" />
-                    </StackPanel>
+                    <TextBlock Text="扫描" Style="{StaticResource AegisSectionTitleStyle}" />
 
                     <RadioButtons x:Name="ProfileSelector" SelectedIndex="0" SelectionChanged="Profile_SelectionChanged">
                         <RadioButton Content="快速扫描（桌面、下载、临时目录、启动项）" Tag="quick" />
@@ -262,15 +256,8 @@
 
                     <Border x:Name="EmptyResultsPanel" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             CornerRadius="10" Padding="18">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="还没有发现项" FontWeight="SemiBold" />
-                            <TextBlock Text="扫描完成后，命中的哈希、启发式规则和云判定会显示在这里。"
-                                       Style="{StaticResource AegisCaptionStyle}" />
-                        </StackPanel>
+                        <TextBlock Text="还没有发现项" FontWeight="SemiBold" />
                     </Border>
-
-                    <TextBlock Text="扫描结果可执行隔离、删除或加入白名单；隔离文件可在“威胁和防护设置 &gt; 隔离区”还原。云查询只发送文件 SHA-256、大小和判定请求，不发送文件内容或本地路径。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
         </Grid>

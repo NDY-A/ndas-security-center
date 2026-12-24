@@ -307,7 +307,7 @@ public sealed partial class NdasDashboardPage : Page
         ContainmentButton.IsEnabled = supported;
         ContainmentButton.Content = supported ? "启动高威胁强力清除" : "需要防护服务";
         ContainmentHintText.Text = supported
-            ? "强力清除只针对正在运行的活动恶意软件。执行时会关闭当前会话中所有非系统必需进程（未保存的工作会丢失），持续清扫新进程，扫描系统关键位置，备份并修复一次引导，完成后强制关机；下次登录会自动打开 NDAS 并快速扫描。"
+            ? "执行时会关闭所有非系统必需进程并强制关机，未保存的工作会丢失。"
             : "高威胁强力清除需要 NDAS 防护服务（LocalSystem）。当前为本地模式，无法启动。";
 
         if (hasRun)

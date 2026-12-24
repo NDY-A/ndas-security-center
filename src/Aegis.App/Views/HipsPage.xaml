@@ -31,8 +31,6 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     <TextBlock Text="威胁和防护设置" Style="{StaticResource AegisPageTitleStyle}" />
                 </StackPanel>
-                <TextBlock Text="实时防护、主动防护、排除项、扫描参数、外观与启动设置。"
-                           Style="{StaticResource AegisSecondaryTextStyle}" />
             </StackPanel>
 
             <Border Grid.Row="1" Style="{StaticResource AegisCardStyle}">
@@ -44,8 +42,6 @@
                         <ToggleSwitch.Header>
                             <StackPanel Spacing="6">
                                 <TextBlock Text="实时保护" FontWeight="SemiBold" />
-                                <TextBlock Text="持续查找并停止恶意软件在你的设备上安装或运行。NDAS 会扫描新启动的程序、活动程序以及桌面/下载中的新增文件。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
                                 <Border x:Name="RealtimeOffWarning" Visibility="Collapsed"
                                         Background="{StaticResource AegisDangerBannerBrush}"
                                         CornerRadius="6" Padding="12,10">
@@ -65,77 +61,47 @@
                     <ToggleSwitch x:Name="ScanActiveToggle" OffContent="关" OnContent="开"
                                   Toggled="ScanActiveToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="活动程序扫描" FontWeight="SemiBold" />
-                                <TextBlock Text="对当前活动的用户程序做启发式检查；发现可疑行为时记录事件，命中强证据时会锁定文件。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="活动程序扫描" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <ToggleSwitch x:Name="AutoTerminateToggle" OffContent="关" OnContent="开"
                                   Toggled="AutoTerminateToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="恶意进程自动终止" FontWeight="SemiBold" />
-                                <TextBlock Text="进程扫描命中哈希、路径 IOC 或 YARA 时终止对应进程；系统关键进程、系统目录和排除项会被跳过。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="恶意进程自动终止" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <ToggleSwitch x:Name="BlockInjectionToggle" OffContent="关" OnContent="开"
                                   Toggled="BlockInjectionToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="注入与侧载防护" FontWeight="SemiBold" />
-                                <TextBlock Text="监视用户目录 DLL 注入或侧载到运行中的进程，并尝试终止目标进程。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="注入与侧载防护" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <ToggleSwitch x:Name="BlockRegistryToggle" OffContent="关" OnContent="开"
                                   Toggled="BlockRegistryToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="注册表自启动保护" FontWeight="SemiBold" />
-                                <TextBlock Text="监视 Run/RunOnce 自启动项，发现可疑命令行时自动回滚该值。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="注册表自启动保护" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <ToggleSwitch x:Name="AutoDeleteP7bToggle" OffContent="关" OnContent="开"
                                   Toggled="AutoDeleteP7bToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="恶意 p7b 策略处理" FontWeight="SemiBold" />
-                                <TextBlock Text="发现签名无效、不受信任或包含 Enabled:Disabled 的 SiPolicy.p7b 时，先备份再删除；可信签名策略和目录占位不会被改动。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="恶意 p7b 策略处理" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <ToggleSwitch x:Name="FirewallBlockToggle" OffContent="关" OnContent="开"
                                   Toggled="FirewallBlockToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="恶意网络指标自动封禁" FontWeight="SemiBold" />
-                                <TextBlock Text="扫描发现恶意域名或 IP 时，由防护服务直接把域名写入 hosts（回环），并创建 NDAS-IOC-* 防火墙双向阻断规则；只回收自己创建的条目。默认关闭。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="恶意网络指标自动封禁" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <ToggleSwitch x:Name="NotificationsToggle" OffContent="关" OnContent="开"
                                   Toggled="NotificationsToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="威胁通知" FontWeight="SemiBold" />
-                                <TextBlock Text="检测到威胁时立即发送通知；如果威胁未处理，每分钟重复提醒，直到你打开 NDAS 确认。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="威胁通知" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <StackPanel Spacing="6">
                         <TextBlock Text="调查与处置" FontWeight="SemiBold" />
-                        <TextBlock Text="病毒链追查始终开启且无法关闭：发现恶意对象后会顺着进程、落点和网络线索自动追查。此处只决定追查中发现的关联恶意对象如何处置。"
-                                   Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
                         <ComboBox x:Name="InvestigationModeBox" Width="220" HorizontalAlignment="Left"
                                   SelectionChanged="InvestigationModeBox_Changed">
                             <ComboBoxItem Content="仅报告" Tag="report" />
@@ -148,8 +114,6 @@
                                Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
                     <InfoBar x:Name="AgentInfo" IsOpen="False" IsClosable="True" Severity="Error" />
                     <InfoBar x:Name="RealtimeInfo" IsOpen="False" IsClosable="True" />
-                    <TextBlock Text="扫描目标、时机与处置由智能引擎 Pro（决策进程）统一调度，无法关闭；不可用时自动扫描立即停止并报警。智能引擎 Lite 负责脚本文件检测，作为扫描信号叠加到判定中。注入/侧载与注册表阻断是用户态启发式，不是内核驱动。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
 
@@ -159,21 +123,13 @@
                     <ToggleSwitch x:Name="SandboxToggle" OffContent="关" OnContent="开"
                                   Toggled="SandboxToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="高熵未知样本自动沙箱分析" FontWeight="SemiBold" />
-                                <TextBlock Text="实时/闲时扫描发现没有强证据的高熵加壳 PE（以及 ZIP 内的高熵 PE）时，交给内置 Speakeasy 模拟器分析行为；样本不会真实运行，模拟器以低权限和作业对象限制运行。默认开启。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="高熵未知样本自动沙箱分析" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <ToggleSwitch x:Name="SandboxRemediateToggle" OffContent="关" OnContent="开"
                                   Toggled="SandboxRemediateToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="沙箱判定恶意后自动处置" FontWeight="SemiBold" />
-                                <TextBlock Text="沙箱评分 ≥85 且命中多类高置信信号时，自动锁定样本（压缩包内样本则锁定外层文件）、终止仍存活的关联进程，并封禁报告中命中的已知恶意域名/IP。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="沙箱判定恶意后自动处置" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <TextBlock x:Name="SandboxStatusText" Text="沙箱分析：—"
@@ -198,21 +154,13 @@
                             <ToggleSwitch x:Name="HipsToggle" OffContent="关" OnContent="开"
                                           Toggled="HipsToggle_Toggled">
                                 <ToggleSwitch.Header>
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="启用主动防护 (HIPS)" FontWeight="SemiBold" />
-                                        <TextBlock Text="监视进程创建、敏感文件落盘和自启动项变更，记录可疑行为。"
-                                                   Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                                    </StackPanel>
+                                    <TextBlock Text="启用主动防护 (HIPS)" FontWeight="SemiBold" />
                                 </ToggleSwitch.Header>
                             </ToggleSwitch>
                             <ToggleSwitch x:Name="BlockToggle" OffContent="关" OnContent="开"
                                           Toggled="BlockToggle_Toggled">
                                 <ToggleSwitch.Header>
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="高危行为自动终止" FontWeight="SemiBold" />
-                                        <TextBlock Text="对 Critical 规则的命中尝试终止进程；系统目录、受保护进程和 NDAS 自身会被跳过。"
-                                                   Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                                    </StackPanel>
+                                    <TextBlock Text="高危行为自动终止" FontWeight="SemiBold" />
                                 </ToggleSwitch.Header>
                             </ToggleSwitch>
                         </StackPanel>
@@ -237,20 +185,12 @@
             <Border Grid.Row="4" Style="{StaticResource AegisCardStyle}">
                 <StackPanel Spacing="12">
                     <TextBlock Text="扫描与排除项" Style="{StaticResource AegisSectionTitleStyle}" />
-                    <StackPanel Spacing="4">
-                        <NumberBox x:Name="MaxFileSizeBox" Header="单文件大小上限 (MiB)"
-                                   Minimum="1" Maximum="2048" Value="512"
-                                   SpinButtonPlacementMode="Compact" />
-                        <TextBlock Text="超过此大小的文件会被跳过；适用于手动扫描、实时扫描和闲时扫描。"
-                                   Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                    </StackPanel>
+                    <NumberBox x:Name="MaxFileSizeBox" Header="单文件大小上限 (MiB)"
+                               Minimum="1" Maximum="2048" Value="512"
+                               SpinButtonPlacementMode="Compact" />
                     <ToggleSwitch x:Name="DefaultExclusionsToggle" OffContent="关" OnContent="开">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="使用默认排除项" FontWeight="SemiBold" />
-                                <TextBlock Text="自动排除 NDAS 自身、Windows 系统目录、临时目录和常见安全工具目录，避免误报和性能损耗。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="使用默认排除项" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <TextBox x:Name="ExclusionsBox" Header="排除项（每行一个路径）"
@@ -261,8 +201,6 @@
                              PlaceholderText="64 位十六进制哈希；命中后扫描和实时防护直接跳过" />
                     <Button Content="保存扫描、排除项与白名单" Click="SaveScan_Click" Style="{StaticResource AccentButtonStyle}" />
                     <InfoBar x:Name="ScanInfo" IsOpen="False" IsClosable="True" />
-                    <TextBlock Text="NDAS 自身目录、数据目录和自动化目录始终自动排除；自定义排除最多 256 条、允许哈希最多 512 条。排除项同时用于扫描和 HIPS 行为过滤。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
 
@@ -302,16 +240,10 @@
 
                     <Border x:Name="EmptyQuarantinePanel" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             CornerRadius="10" Padding="18">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="隔离区为空" FontWeight="SemiBold" />
-                            <TextBlock Text="在扫描结果中对发现项执行“隔离”后，文件会出现在这里。"
-                                       Style="{StaticResource AegisCaptionStyle}" />
-                        </StackPanel>
+                        <TextBlock Text="隔离区为空" FontWeight="SemiBold" />
                     </Border>
 
                     <InfoBar x:Name="QuarantineInfo" IsOpen="False" IsClosable="True" />
-                    <TextBlock Text="隔离文件保存在本机 NDAS 数据目录，以 .bin 扩展名存放，不能直接执行；还原前会检查原位置是否已有同名文件。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
 
@@ -343,11 +275,7 @@
                     <ToggleSwitch x:Name="AutoStartToggle" OffContent="关" OnContent="开"
                                   Toggled="AutoStartToggle_Toggled">
                         <ToggleSwitch.Header>
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="登录时自动启动安全服务" FontWeight="SemiBold" />
-                                <TextBlock Text="登录 Windows 后自动在后台托盘运行，让实时防护和防护服务持续工作。"
-                                           Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <TextBlock Text="登录时自动启动安全服务" FontWeight="SemiBold" />
                         </ToggleSwitch.Header>
                     </ToggleSwitch>
                     <TextBlock x:Name="AutoStartStatusText" Text="—" Style="{StaticResource AegisCaptionStyle}" />
@@ -363,7 +291,7 @@
                         <ToggleSwitch.Header>
                             <StackPanel Spacing="3">
                                 <TextBlock Text="启用扩展规则包" FontWeight="SemiBold" />
-                                <TextBlock Text="加载 14 个扩展规则分片（约 9.8 万条 YARA 规则），增强查杀能力。启用后进程至少占用 5 GB 内存。更改后需重启 NDAS 生效。默认关闭。"
+                                <TextBlock Text="会多占约 5 GB 内存，重启后生效。"
                                            Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
                             </StackPanel>
                         </ToggleSwitch.Header>

@@ -30,7 +30,6 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                         <TextBlock Text="病毒和威胁防护" Style="{StaticResource AegisPageTitleStyle}" />
                     </StackPanel>
-                    <TextBlock Text="保护你的设备免受威胁。" Style="{StaticResource AegisSecondaryTextStyle}" />
                 </StackPanel>
                 <Border Grid.Column="1" Style="{StaticResource AegisPillStyle}" VerticalAlignment="Top">
                     <TextBlock Text="按需防护" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -193,8 +192,6 @@
                                 <Button x:Name="BrowseButton" Grid.Column="1" Content="浏览…"
                                         IsEnabled="False" Click="Browse_Click" />
                             </Grid>
-                            <TextBlock Text="哈希签名、启发式与云信誉三层检测，只读扫描，不自动处置文件。"
-                                       Style="{StaticResource AegisCaptionStyle}" />
                         </StackPanel>
                     </Border>
 
@@ -202,15 +199,6 @@
                         <StackPanel Spacing="6">
                             <TextBlock Text="谁在保护我？" FontSize="16" FontWeight="SemiBold" />
                             <HyperlinkButton Content="管理提供程序" Click="NavigateProviders_Click" Padding="0" FontSize="13" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource AegisCardStyle}">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="有什么疑问？" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="遇到可疑文件或提醒，先运行一次快速扫描；扫描结果可隔离、删除或加入白名单。"
-                                       Style="{StaticResource AegisCaptionStyle}" />
-                            <HyperlinkButton Content="检查病毒库更新" Click="NavigateUpdate_Click" Padding="0" FontSize="13" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

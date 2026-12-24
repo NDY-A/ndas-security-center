@@ -23,8 +23,6 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="4">
                     <TextBlock Text="主页" Style="{StaticResource AegisPageTitleStyle}" />
-                    <TextBlock Text="查看本机威胁和防护状态，并运行按需扫描。"
-                               Style="{StaticResource AegisSecondaryTextStyle}" />
                 </StackPanel>
                 <Border Grid.Column="1" Style="{StaticResource AegisPillStyle}" VerticalAlignment="Top">
                     <TextBlock Text="按需防护" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -68,7 +66,7 @@
                     </StackPanel>
 
                     <TextBlock x:Name="ContainmentHintText"
-                               Text="强力清除只针对正在运行的活动恶意软件。执行时会关闭当前会话中所有非系统必需进程（未保存的工作会丢失），持续清扫新进程，扫描系统关键位置，备份并修复一次引导，完成后强制关机；下次登录会自动打开 NDAS 并快速扫描。"
+                               Text="执行时会关闭所有非系统必需进程并强制关机，未保存的工作会丢失。"
                                Style="{StaticResource AegisCaptionStyle}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>

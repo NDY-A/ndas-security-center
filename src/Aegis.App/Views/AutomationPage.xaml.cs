@@ -103,9 +103,7 @@ public sealed partial class AutomationPage : Page
         UptimeText.Text = FormatUptime(api?.Uptime ?? TimeSpan.Zero);
         LastErrorText.Text = services.AgentApiLastError is { Length: > 0 } error
             ? "错误：" + error
-            : services.AgentApiRunning
-                ? "仅接受本机回环请求；无 CORS，无分块请求体。"
-                : "启用后才会监听回环端口。";
+            : string.Empty;
 
         var metadata = await services.GetAgentKeyMetadataAsync();
         if (!_attached)

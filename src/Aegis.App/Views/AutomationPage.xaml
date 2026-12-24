@@ -23,8 +23,6 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="4">
                     <TextBlock Text="自动化接口" Style="{StaticResource AegisPageTitleStyle}" />
-                    <TextBlock Text="给本机 agent 留的受控操作面：只绑定回环，全部请求需要 Bearer 密钥。"
-                               Style="{StaticResource AegisSecondaryTextStyle}" />
                 </StackPanel>
                 <Border Grid.Column="1" Style="{StaticResource AegisPillStyle}" VerticalAlignment="Top">
                     <TextBlock Text="127.0.0.1 only" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -87,8 +85,6 @@
                     <TextBlock x:Name="KeyMetaText" Text="—" Style="{StaticResource AegisCaptionStyle}" />
                     <TextBox x:Name="KeyTextBox" IsReadOnly="True" Visibility="Collapsed"
                              FontFamily="Cascadia Mono, Consolas" />
-                    <TextBlock Text="密钥使用 DPAPI（当前用户）保护；显示后请只复制到本机 agent，不要写入脚本或公开仓库。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
 
@@ -97,10 +93,6 @@
                     <TextBlock Text="接口清单（v1）" Style="{StaticResource AegisSectionTitleStyle}" />
                     <TextBlock Text="GET  /api/v1/health&#x0a;GET  /api/v1/status&#x0a;GET  /api/v1/hips/status&#x0a;GET  /api/v1/hips/events&#x0a;GET  /api/v1/scans&#x0a;POST /api/v1/scans&#x0a;GET  /api/v1/scans/{id}&#x0a;POST /api/v1/scans/{id}/cancel"
                                Style="{StaticResource AegisCodeStyle}" />
-                    <TextBlock Text="请求头：Authorization: Bearer &lt;key&gt;；请求体：application/json。当前接口提供状态查询、HIPS 事件只读查询、扫描启动/查询/取消，不提供删除、隔离或改配置动作。"
-                               Style="{StaticResource AegisCaptionStyle}" />
-                    <TextBlock Text="安全边界：仅监听 127.0.0.1，无 CORS，无分块请求体；后续若增加隔离/恢复/更新动作，应引入一次性确认和审计日志。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
         </Grid>

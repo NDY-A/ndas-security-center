@@ -26,15 +26,11 @@
                                VerticalAlignment="Center" />
                     <TextBlock Text="保护更新" Style="{StaticResource AegisPageTitleStyle}" />
                 </StackPanel>
-                <TextBlock Text="查看有关病毒库版本的信息，并检查是否有更新。"
-                           Style="{StaticResource AegisSecondaryTextStyle}" />
             </StackPanel>
 
             <Border Grid.Row="1" Style="{StaticResource AegisCardStyle}">
                 <StackPanel Spacing="12">
                     <TextBlock Text="病毒库" Style="{StaticResource AegisSectionTitleStyle}" />
-                    <TextBlock Text="NDAS 使用病毒库来检测威胁。应用会尝试自动下载最新的病毒库，以保护你的设备免受最新威胁的侵害。你也可以手动检查更新。"
-                               Style="{StaticResource AegisSecondaryTextStyle}" />
 
                     <StackPanel Spacing="3">
                         <TextBlock x:Name="VersionText" Text="病毒库版本：—" FontSize="15" FontWeight="SemiBold" />
@@ -71,8 +67,6 @@
             <Border Grid.Row="2" Style="{StaticResource AegisCardStyle}">
                 <StackPanel Spacing="12">
                     <TextBlock Text="第三方云安全服务" Style="{StaticResource AegisSectionTitleStyle}" />
-                    <TextBlock Text="按策略把文件 SHA-256、大小和查询意图发送到你自己的云信誉服务；不发送文件内容或本地路径。"
-                               Style="{StaticResource AegisSecondaryTextStyle}" />
                     <ToggleSwitch x:Name="CloudEnabledToggle" Header="启用云安全查询"
                                   OffContent="关闭" OnContent="开启" />
                     <TextBox x:Name="CloudEndpointBox" Header="服务端点"
@@ -92,18 +86,6 @@
                         <Button Content="测试云服务" Click="TestCloud_Click" />
                     </StackPanel>
                     <InfoBar x:Name="CloudInfo" IsOpen="False" IsClosable="True" />
-                    <TextBlock Text="端点必须使用 HTTPS；只有本机回环地址允许 HTTP。密钥保存在本机 DPAPI 中。"
-                               Style="{StaticResource AegisCaptionStyle}" />
-                </StackPanel>
-            </Border>
-
-            <Border Grid.Row="3" Style="{StaticResource AegisCardStyle}">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="下载源与校验" Style="{StaticResource AegisSectionTitleStyle}" />
-                    <TextBlock Text="依次尝试 GitHub Raw、GitHub Web Raw、jsDelivr 与 jsDelivr CDN；只接受版本更新的定义，旧版本源会被跳过；下载内容限制在 16 MiB/文件，校验通过后才会替换当前定义，失败或超时保留旧版本并显示“无可用更新”。"
-                               Style="{StaticResource AegisSecondaryTextStyle}" />
-                    <TextBlock Text="更新需要访问 GitHub/CDN。若系统代理开启，请确保未把 raw.githubusercontent.com 或 cdn.jsdelivr.net 误拦。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
         </Grid>

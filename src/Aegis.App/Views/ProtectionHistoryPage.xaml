@@ -27,8 +27,6 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     <TextBlock Text="保护历史" Style="{StaticResource AegisPageTitleStyle}" />
                 </StackPanel>
-                <TextBlock Text="本次运行中的扫描发现和主动防护事件。"
-                           Style="{StaticResource AegisSecondaryTextStyle}" />
             </StackPanel>
 
             <InfoBar x:Name="HistoryInfo" Grid.Row="1" IsOpen="False" IsClosable="True" />
@@ -80,15 +78,8 @@
 
                     <Border x:Name="EmptyFindingsPanel" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             CornerRadius="10" Padding="18">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="还没有发现项" FontWeight="SemiBold" />
-                            <TextBlock Text="扫描完成后，命中的哈希、启发式规则和云判定会显示在这里。"
-                                       Style="{StaticResource AegisCaptionStyle}" />
-                        </StackPanel>
+                        <TextBlock Text="还没有发现项" FontWeight="SemiBold" />
                     </Border>
-
-                    <TextBlock Text="扫描结果可执行隔离、删除或加入白名单；隔离文件可在“威胁和防护设置 &gt; 隔离区”还原。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
 
@@ -127,20 +118,10 @@
 
                     <Border x:Name="EmptyEventsPanel" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             CornerRadius="10" Padding="18">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="还没有主动防护事件" FontWeight="SemiBold" />
-                            <TextBlock Text="实时扫描、进程链、敏感目录落盘和自启动项变更会记录在这里。"
-                                       Style="{StaticResource AegisCaptionStyle}" />
-                        </StackPanel>
+                        <TextBlock Text="还没有主动防护事件" FontWeight="SemiBold" />
                     </Border>
-
-                    <TextBlock Text="HIPS 默认只告警；开启“高危行为自动终止”后只终止 Critical 规则、且不在 NDAS/系统目录内的进程。"
-                               Style="{StaticResource AegisCaptionStyle}" />
                 </StackPanel>
             </Border>
-
-            <TextBlock Grid.Row="4" Text="历史仅保留本次运行最近 100 次扫描与 100 条事件，重启 NDAS 后清空。"
-                       Style="{StaticResource AegisCaptionStyle}" />
         </Grid>
     </ScrollViewer>
 </Page>
