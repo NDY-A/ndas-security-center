@@ -1,77 +1,77 @@
 {
-  "samples": 1379,
+  "samples": 1380,
   "train_samples": 1104,
-  "val_samples": 275,
+  "val_samples": 276,
   "features": 113,
-  "best_iteration": 308,
-  "val_auc": 0.9990909090909091,
-  "val_accuracy_at_0.5": 0.9963636363636363,
-  "val_tpr_at_fpr_1pct": 1.0,
-  "threshold_fpr_1pct": 0.47700813470890874,
-  "val_prob_positive_p90": 0.9999351659193664,
-  "val_prob_positive_max": 0.9999437669202997,
-  "val_prob_negative_p99": 0.29558731464247295,
+  "best_iteration": 283,
+  "val_auc": 0.9995941558441559,
+  "val_accuracy_at_0.5": 0.9891304347826086,
+  "val_tpr_at_fpr_1pct": 0.9821428571428571,
+  "threshold_fpr_1pct": 0.3253618460945184,
+  "val_prob_positive_p90": 0.9999148549175638,
+  "val_prob_positive_max": 0.9999235965334969,
+  "val_prob_negative_p99": 0.23665865314254225,
   "top_features": [
     [
       "hist_e0_ef",
-      6658.867376589245
-    ],
-    [
-      "pdb_path_present",
-      1685.548442409141
-    ],
-    [
-      "hist_d0_df",
-      719.471981577517
-    ],
-    [
-      "timestamp_anomalous",
-      698.5739497244358
-    ],
-    [
-      "max_section_entropy",
-      657.1187303760089
-    ],
-    [
-      "url_count",
-      625.2431371039711
-    ],
-    [
-      "has_checksum",
-      618.4381186610553
+      4174.776743311901
     ],
     [
       "file_entropy",
-      555.3904567530844
+      2351.625493940257
     ],
     [
-      "hist_20_2f",
-      485.13595241328585
-    ],
-    [
-      "entry_section_entropy",
-      416.2322486366029
-    ],
-    [
-      "ascii_string_count_log",
-      392.5721127180732
-    ],
-    [
-      "has_authenticode",
-      375.4720185448241
-    ],
-    [
-      "file_size_log",
-      368.76162480732455
+      "pdb_path_present",
+      2021.8828109707683
     ],
     [
       "ip_count",
-      337.55347308186174
+      792.2595290085301
+    ],
+    [
+      "hist_d0_df",
+      725.5570872942917
+    ],
+    [
+      "timestamp_anomalous",
+      652.5254963226616
+    ],
+    [
+      "has_authenticode",
+      631.8926935195923
+    ],
+    [
+      "hist_b0_bf",
+      619.7504666340537
+    ],
+    [
+      "url_count",
+      533.1210553012788
+    ],
+    [
+      "entry_section_entropy",
+      499.4919814587338
+    ],
+    [
+      "max_section_entropy",
+      492.52530937080155
+    ],
+    [
+      "has_checksum",
+      488.0482955649568
     ],
     [
       "signature_state",
-      331.7503732535988
+      298.6867008158006
+    ],
+    [
+      "nonstandard_section_name_count",
+      273.601589048747
+    ],
+    [
+      "hist_20_2f",
+      255.29176000770167
     ]
   ],
-  "onnx": "ok max_diff=5.77231e-08 size=0.27MB"
+  "onnx": "ok max_diff=7.71635e-08 size=0.25MB"
 }
