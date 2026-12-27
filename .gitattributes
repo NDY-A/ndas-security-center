@@ -1,0 +1,3 @@
+# Seed data must stay byte-exact: seed/manifest.json records sha256/size of these files,
+# and checkout line-ending conversion breaks verification on CI.
+data/seed/** -text
