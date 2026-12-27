@@ -1,0 +1,46 @@
+# NDAS 云端可信哈希补充（SHA-256，每行一条；# 开头为注释）
+# 命中这些哈希的文件按可信处理，跳过启发式与云查询。
+# 主要用途：修正启发式对微软/平台组件的误报，让修复即时下发到所有 NDAS 客户端。
+# 维护规则：只收确认无误的可信文件哈希，一行一个，注明来源。
+#
+# 2026-11-28：Microsoft Edge 平台误报修复（Heur:PE/ProcessInjectionImports 误锁 msedge.exe）
+2371b1baa0311ec428335a176d0fca9011e1db3d218a81001fc1deed0467df8e msedge.exe 159.0.4402.13
+b9845539affbb9c8346bf56fcc28f57fcc5a9e8f7ddc67b20fad6ebcc663418e msedgewebview2.exe 158.0.4370.33
+
+# 2026-12-04：WebView2 运行时自动升级后再次误锁（Heur:PE/ProcessInjectionImports 锁死 msedgewebview2.exe，波及 Clash Verge 等 WebView2 应用 UI）
+4699bf05eb100018afb577dc4ee8eefa4768b27bb44da5fe4c82ca48542bab59 msedgewebview2.exe 158.0.4370.45
+
+# 2026-12-07：Edge 升级到 159.0.4402.43 后误报（黑名单污染 reader.cc/util.cc/writer.cc 触发 IOC:Win32/Blocklist + 注入类启发式叠加判 Malicious）。垃圾域名已从 domains 清理，同时按惯例补白当前版本。
+9e67536e5dd9946c699e7e0af345befd93ab39316cd1f61fe2304ccd53b6cbeb msedge.exe 159.0.4402.43
+
+# 2026-12-07：系统组件注入类启发式既有误报 + 无签名加分抬升（explorer Pua 82、rdpinput Attention 76），按惯例补白。
+9ddf609ade4d74505631e2c1d1a6050730c2e1fb2a08d7bfdaf5d0e840728462 explorer.exe 10.0.28000.2113
+795637c59c66ef4db4bb0ab9ca47f08b4ffcd0dee47cde95d4f5893ff69ce74d rdpinput.exe 10.0.29712.1000
+
+# 2026-12-21：快速扫描误报批白（自研工具/脚本 + 正规第三方）。误报集中在 Heur:Script/Lite.Suspicious/HighRisk（脚本 ML）、
+# Heur:PE/ML.HighRisk / Trojan:Win32/Generic!ml（PE ML）、Heur:PE/ProcessInjectionImports / CredentialAccessImports（导入表启发式）、
+# Heur:Script/CredentialDump、IOC:Win32/Blocklist（字符串规则过宽）。
+4e841dae63f7031f2c04f8cee484732ef48d39b0d3983e98a398653692a9dace _pe_probe.py 自研探针脚本
+a81b02dcbb4b81aabad32cf2fc399b810d9d29b699542019397a3f7687a1cdb3 DS.Desktop.Whale_2.0.0_x64-setup.exe 用户安装包
+6e79b2b9fefab4061d77a1f6147380e34a3a9f9f1643cc75cec49bd87d865002 analyze_econ.py 自研脚本
+902a4ebf63b11b1bf09c654abb059f241cc191e3a11c5fadba3a50d6b0e6f2e3 apfs_uuidmap.py 自研脚本
+55f299396989bde947e0f55c3da90dad5d82f84b42663b876374f80d5113feee focus_shot.ps1 自研脚本
+e5d37a2162a575ce1d3a00c1ceb342adb46d28e5bbb996ee37fdc6400ab19987 LogWallpaper.exe 自研工具 LogWallpaper
+087845cc64fe121bcc508affa38ee3000c8e754bf1093cdf28e3bc58b5b4c1a9 start-hidden.vbs 自研工具 LogWallpaper 启动脚本
+9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec 7z2606-x64-alt.exe / 7z2606-x64.exe 7-Zip 26.06 官方安装包（含 -alt 副本）
+d49b54ff96a6f5759723e185628c3e2d20ce54f22021cf67a8e1b7a82e998183 YaraProbe.exe 自研工具
+cf4624e22acba17cc7558c19ec1afa0e17887dfaff655cf00b90cb8497490931 PCLInjector.exe 自研 PCL-LiveUnlocker
+9e69baef0cca50c4c51bce45fd662ee7a77cbf9c3531b9c4e45e246ff2f62605 Microsoft.WindowsAppRuntime.dll Microsoft Windows App Runtime（PowerToys 自带）
+86ea70b7683a1419d7a4137b22ef7c6b2204204ff23eaff4167e4445ca7629c1 WebViewHost.exe 360 浏览器组件
+c54db6755e710c39703f7c37512f9e35ed41042d8080558d2b84b8d2694323c3 codex.cmd npm codex 启动脚本
+f92bf2586c901a9c0536bdd1512cea09c3f60a206fda5123ecece5b53decc564 asset-table.js 自研审计项目脚本
+9a3a659a52b31af4e09030862b047add172165fd1fd07d36107c2eeb3b01cdb7 PCLInjector.exe 自研 PCL-LiveUnlocker
+8bc5e6da790d72bed337fbef3fa210a477e4e055d0670c3ae370cf0abb7c18d0 dsh-pet-standalone-webm-chat.exe 自研桌宠（哈尼斯）
+7be9130b68bbf9e19ab30ae7e388fe08a090632b901bd2b0af1099a537263e71 DeepSeek Harness.exe 自用工具 DeepSeek Harness
+f69f5d099050f7acc43616bd0024cdcfa797488544fba2eb40855a9aa4fb00b2 sesvcr.exe 360 软件管家组件
+e6094d97b63838a1d03d926d314242f8e7be7af640559f2123bfed424831562a greencore.dll GreenCore7z 组件
+150cc42ed379fc671b0b465f81d273b5c251e9dede191cde0c6e8a87f6a4c25e Script.js / sS8yT9F40QsA.js Clash Verge 订阅脚本
+11c0acb973993910d49c85a6f8d3039372f4c88ddb64417005afc056656e93c0 pending_update.bin Clash Verge 更新缓存
+0b67d01b1b909ab173064e00d3ff7827d184bee9f08119578d37db847677037a grubx64.efi GRUB 引导文件（grub-work ISO）
+b78c73e5644ef1286d0f74343f45c45c5fb52eb0eb77ee626969413accb466d7 Aegis.Core.dll NDAS 引擎（自研）
+15f50e4a759cffeb015e1853a28befecd67127a2981cdf1d05674b536e4c1a02 Aegis.Core.dll NDAS 引擎（自研）

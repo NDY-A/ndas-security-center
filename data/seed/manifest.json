@@ -1,36 +1,116 @@
 {
- "schemaVersion": 1,
- "version": "seed-2026.12.07",
- "source": "https://github.com/NDY-A/malware-egress-blocklist",
- "fetchedAt": "2026-12-07T20:00:00+08:00",
- "isSeed": true,
- "files": {
-  "hashes.csv": {
-   "sha256": "66f35cb5921fceb26ccc46bceb0b0d231e068813f745b6111248e7ed07e57ec1",
-   "bytes": 338002
+  "schemaVersion": 1,
+  "version": "2026.12.27.145",
+  "source": "https://github.com/NDY-A/malware-egress-blocklist",
+  "fetchedAt": "2026-12-27T20:30:00+08:00",
+  "isSeed": true,
+  "files": {
+    "domains.txt": {
+      "sha256": "1a810ed085cbdb7997a91b91a4d482fa14c179b0bd2961004b3c7fa56a40481b",
+      "bytes": 2358384
+    },
+    "hashes.csv": {
+      "sha256": "267841c378c1fbd2d9849ec6d23b276a1ac8cdb4cece22365a885ef09038d65c",
+      "bytes": 43635422
+    },
+    "ips-blocked.txt": {
+      "sha256": "1160869acd6dcdb346392dd8cd0a7a20cb8c64acaa7133dc3bf3c24c5d5e7547",
+      "bytes": 55499
+    },
+    "ml/metrics.json": {
+      "sha256": "817eaf5160e3581b4525622e6cddb2b2490c78f1be8ecc5a5766887b14381b20",
+      "bytes": 1418
+    },
+    "ml/pe-ml-v4.onnx": {
+      "sha256": "a89e028c0000a30ee44894a36577a4d5624495f45364dea541416fe024f7f842",
+      "bytes": 3779772
+    },
+    "ml/pe-ml.onnx": {
+      "sha256": "90a172ea8dab3cc7a66c08eaf10466fd927ca860487875b92a3a855442c7cc8f",
+      "bytes": 263723
+    },
+    "special-paths.txt": {
+      "sha256": "112e393b95023d770c6a2c56570203088c777abe4450d97197fdba7629dfaef3",
+      "bytes": 15633
+    },
+    "trusted-additions.txt": {
+      "sha256": "d8f81ce3ed634c24dc96e9c4b7d6e337636f585ddb2c53e06dcd6cf960f34291",
+      "bytes": 4599
+    },
+    "version.txt": {
+      "sha256": "66a50cbee4644128faa99d8fadf6a79c45972cf2e7b4eb1dfdb5720225e2dc5c",
+      "bytes": 15
+    },
+    "yara/defender-patterns-part01.yara": {
+      "sha256": "f16eb3a8ea7db0914f14978060077f1e73d0af499fd0a83d55d5668f630d83a1",
+      "bytes": 8388218
+    },
+    "yara/defender-patterns-part02.yara": {
+      "sha256": "b2d7fd2dd3f06eccc6fd13ee07ed680e8aeabbf005aa49b5452ef233dbc94c32",
+      "bytes": 8388188
+    },
+    "yara/defender-patterns-part03.yara": {
+      "sha256": "1df6a4e084fd09697bd0771a4e2fbda5a18e4e65d0f1902984384c1bb72c1a9d",
+      "bytes": 8388535
+    },
+    "yara/defender-patterns-part04.yara": {
+      "sha256": "a60457abe0afadaca65c5f1a4bca0be27232da53ce8934e364beb3bd8dfb8585",
+      "bytes": 8387774
+    },
+    "yara/defender-patterns-part05.yara": {
+      "sha256": "08c21244523c8375b2fe5e5a846e035461ba6fa4d15b7d7b733c52c6de9cb17e",
+      "bytes": 8387956
+    },
+    "yara/defender-patterns-part06.yara": {
+      "sha256": "24117d707581a9811aa64edc90de742f0b369d7e64f28c0dda626476ea0f0cd7",
+      "bytes": 1263012
+    },
+    "yara/defender-patterns-part07.yara": {
+      "sha256": "c200191a738cea8960be762432fc1b93488fb3565e4519413783b0ee7b62acfb",
+      "bytes": 8388407
+    },
+    "yara/defender-patterns-part08.yara": {
+      "sha256": "dd2c4a3dae14c2504f129abe39a6baeee9e7274e18ca1f6a28bbb1c802cddeec",
+      "bytes": 8388107
+    },
+    "yara/defender-patterns-part09.yara": {
+      "sha256": "a7e66457e080cb0f32b9145badc2fa57d484272d3eb7a5be89b067e9adcf3d11",
+      "bytes": 8388507
+    },
+    "yara/defender-patterns-part10.yara": {
+      "sha256": "b7bac0784da6560cae9d067334e9cda03e665634dae1848b45992b9cc3a3166c",
+      "bytes": 8387814
+    },
+    "yara/defender-patterns-part11.yara": {
+      "sha256": "6835476bd72ed211f3ac52a0da985a248ef77253004c2b15229e575f90de89a3",
+      "bytes": 8387625
+    },
+    "yara/defender-patterns-part12.yara": {
+      "sha256": "8f6314bcd7e769fce8863a05ef811daa49ebee65bb011993e152ca103f427ba4",
+      "bytes": 8388387
+    },
+    "yara/defender-patterns-part13.yara": {
+      "sha256": "6dbdda70b07c3404470af527382158d5594edc870bdf778cc57df731db0541e8",
+      "bytes": 8388123
+    },
+    "yara/defender-patterns-part14.yara": {
+      "sha256": "8fbf6be9dab9b01049b123423347666306c9e57ddda989b9e01856a7dcb56e8f",
+      "bytes": 1140175
+    },
+    "yara/defender/manifest.json": {
+      "sha256": "5581d550284d1adaa64b37d45a0d7d874b49053774505119125cbf0cedd6e513",
+      "bytes": 3284
+    },
+    "yara/rules.yar": {
+      "sha256": "d28d12d74ce5c1afd437bbb961dfbd972814264613fbe4eb54ba63f7805ca95b",
+      "bytes": 1152364
+    }
   },
-  "domains.txt": {
-   "sha256": "30c3d2ea2305062de94b4ec08715c9b2f3135437627da4097b10ee84b08d6f6a",
-   "bytes": 5087
-  },
-  "ips-blocked.txt": {
-   "sha256": "f556ad6fa310159ac11650515ed50deb1babfbee20b4bdd87c18333813b6d53d",
-   "bytes": 4124
-  },
-  "special-paths.txt": {
-   "sha256": "66c0e3567628528d9862cbb149cd1524d0b86fa0f76eb697977768641de398e5",
-   "bytes": 14815
-  },
-  "yara/rules.yar": {
-   "sha256": "78c25395acff7d0cdfe0f25c15297fe13584df85bc51d22191b9a2d079cf1596",
-   "bytes": 1178714
+  "counts": {
+    "hashes": 223074,
+    "domains": 112264,
+    "ips": 1353,
+    "yaraRules": 97993,
+    "specialPaths": 188
   }
- },
- "counts": {
-  "hashes": 3712,
-  "domains": 265,
-  "ips": 154,
-  "yaraRules": 1121,
-  "specialPaths": 177
- }
 }

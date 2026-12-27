@@ -179,3 +179,14 @@ C:\Users\Administrator\AppData\Roaming\DevTC4A583B7.dat | 恶意载荷/数据
 C:\Users\Administrator\AppData\Roaming\WinCache\DevSv7206D13C.exe | 恶意载荷/可执行
 C:\Users\Administrator\AppData\Roaming\DevT15A72CD5.dat | 恶意载荷/数据
 C:\Users\Administrator\AppData\Roaming\WinCache\DevSvAF8EEE97.exe | 恶意载荷/可执行
+C:\Drivers\Josol56\installer.exe | 银狐侧载载荷/installer | fake Claude installer 2026-11-17 (ThreatBook: malicious SilverFox)
+C:\Drivers\1xC3sl\5xmjCIVD.exe | 银狐侧载加载器 | fake Claude installer 2026-11-17
+C:\Drivers\1xC3sl\3qHqXk3.YDZ8 | 银狐侧载 DLL | fake Claude installer 2026-11-17
+C:\Windows\Temp\ranchserv.jpg | BYOVD 驱动伪装(PE)/银狐 | SilverFox dpinst 2026-12-04，TrueSight 同族
+C:\Users\Public\Music\destopbak.ini | 银狐落地标记/空文件 | dpinst 2026-12-04（1 字节）
+C:\Users\Public\LJ8Cf2\UxEnhance64.dll | 银狐侧载 DLL | dpinst 2026-12-04
+C:\Users\Public\LJ8Cf2\adoresd.dat | 银狐隐写载荷 | dpinst 2026-12-04
+C:\Users\Public\LJ8Cf2\msadox.tb | 银狐状态数据库 | dpinst 2026-12-04
+C:\Program Files (x86)\Bvw7jV\XPSPLOG.dll | 银狐侧载 DLL | dpinst 2026-12-04
+C:\Program Files (x86)\Bvw7jV\MCbQu2.exe | 银狐侧载宿主 | dpinst 2026-12-04
+C:\Windows\mIdasjbiZo.exe | 银狐落地载荷 | dpinst 2026-12-04，随机名副本
