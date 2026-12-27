@@ -780,30 +780,46 @@ public sealed class SignatureUpdater
         }
 
         await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None,
-            CopyBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        var buffer = new byte[CopyBufferSize];
-        long total = 0;
-        while (true)
+        try
         {
-            var read = await responseStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-            if (read == 0)
+            await using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None,
+                CopyBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var buffer = new byte[CopyBufferSize];
+            long total = 0;
+            while (true)
             {
-                break;
+                var read = await responseStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                total += read;
+                if (total > maxBytes)
+                {
+                    throw new InvalidDataException("下载内容超过大小限制。");
+                }
+
+                await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             }
 
-            total += read;
-            if (total > maxBytes)
+            if (total == 0)
             {
-                throw new InvalidDataException("下载内容超过大小限制。");
+                throw new InvalidDataException("服务器返回空文件。");
             }
-
-            await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
         }
-
-        if (total == 0)
+        catch
         {
-            throw new InvalidDataException("服务器返回空文件。");
+            // 失败时删掉半截文件，否则它会随 staging 一起提交进 current（manifest 又不含它）。
+            try
+            {
+                File.Delete(targetPath);
+            }
+            catch
+            {
+            }
+
+            throw;
         }
     }
 
