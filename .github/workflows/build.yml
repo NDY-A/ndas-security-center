@@ -2,12 +2,17 @@ name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Upload built MSIs to this release tag (empty = artifacts only)'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -122,3 +127,20 @@ jobs:
           path: |
             ${{ matrix.pattern }}
             dist/build-*.log
+
+      - name: Upload MSI to release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ inputs.release_tag }}'
+          if (-not $tag) { $tag = $env:GITHUB_REF_NAME }
+          $files = Get-ChildItem -Path "${{ matrix.pattern }}"
+          if (-not $files) { throw "No MSI matched ${{ matrix.pattern }}" }
+          foreach ($f in $files) {
+            Write-Host "Uploading $($f.Name) ($($f.Length) bytes) to release $tag"
+            gh release upload $tag $f.FullName --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed ($LASTEXITCODE)" }
+          }
