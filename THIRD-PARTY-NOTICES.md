@@ -1,6 +1,6 @@
 # Third-party notices
 
-NDAS itself is licensed under the MIT License (see `LICENSE`). It uses or
+NDAS itself is licensed under the MIT + NO CLAUDE License (MITNC-1.0) (see `LICENSE`). It uses or
 bundles the following third-party components:
 
 | Component | License | Notes |
