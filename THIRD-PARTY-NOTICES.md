@@ -1,6 +1,6 @@
 # Third-party notices
 
-NDAS itself is licensed under the MIT + No Capture License (MITNC-1.1) (see `LICENSE`). It uses or
+NDAS itself is licensed under the MIT + No Capture License (MITNC-1.1(KeepDS)) (see `LICENSE`). It uses or
 bundles the following third-party components:
 
 | Component | License | Notes |

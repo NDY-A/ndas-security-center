@@ -126,5 +126,5 @@ NDAS 是用户态防护，不是内核驱动；HIPS 与注入检测是启发式�
 
 ## 许可证
 
-源代码使用 **MIT + No Capture License (MITNC-1.1)**（见 `LICENSE`）。第三方组件的许可证见
+源代码使用 **MIT + No Capture License (MITNC-1.1(KeepDS))**（见 `LICENSE`）。第三方组件的许可证见
 `THIRD-PARTY-NOTICES.md`。IOC 数据为 CC0-1.0，Elastic YARA 规则为 ELv2。
