@@ -38,7 +38,7 @@
       "id": "ps-hidden-window",
       "name": "PowerShell 隐藏窗口",
       "description": "PowerShell 以隐藏窗口方式运行，常见于脚本化投递。",
-      "severity": "Medium",
+      "severity": "Low",
       "event": 1,
       "match": {
         "image": "\\\\(powershell|pwsh)\\.exe$",
