@@ -28,9 +28,9 @@
         <SourceImage condition="contains">\Windows Defender\</SourceImage>
         <SourceImage condition="contains">\NDAS\</SourceImage>
       </ProcessAccess>
-      <ProcessTamper onmatch="exclude">
+      <ProcessTampering onmatch="exclude">
         <Image condition="contains">\NDAS\</Image>
-      </ProcessTamper>
+      </ProcessTampering>
       <FileDeleteDetected onmatch="exclude">
         <Image condition="contains">\NDAS\</Image>
       </FileDeleteDetected>
