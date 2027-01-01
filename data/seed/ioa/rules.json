@@ -430,10 +430,13 @@
       "id": "process-tamper",
       "name": "进程篡改",
       "description": "Sysmon 检测到进程篡改（映像空洞化/替换/解映射/删除）。",
-      "severity": "Critical",
+      "severity": "High",
       "event": 25,
       "match": {
         "tamperType": "(hollow|replac|unmap|delet)"
+      },
+      "exclude": {
+        "image": "\\\\(git|cygwin|msys)[^\\\\]*\\\\"
       },
       "cooldownSeconds": 600
     },
