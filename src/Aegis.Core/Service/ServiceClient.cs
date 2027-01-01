@@ -32,6 +32,9 @@ public sealed class ServiceClient
     public Task<ServiceStatus?> InstallSysmonAsync(CancellationToken cancellationToken = default) =>
         SendAsync(new ServiceRequest { Command = "sysmon-install" }, cancellationToken);
 
+    public Task<ServiceStatus?> UnblockFileAsync(string path, CancellationToken cancellationToken = default) =>
+        SendAsync(new ServiceRequest { Command = "unblock", Path = path }, cancellationToken);
+
     public async Task<bool> PingAsync(CancellationToken cancellationToken = default) =>
         await GetStatusAsync(cancellationToken).ConfigureAwait(false) is not null;
 

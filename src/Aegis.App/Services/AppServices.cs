@@ -518,6 +518,44 @@ public sealed class AppServices : IAsyncDisposable
         await SaveSettingsAsync().ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 实时防护判定恶意后服务会锁定文件（ACL 拒绝 + 独占占用），
+    /// 界面要隔离 / 删除 / 允许它之前先让服务解除锁定，用户才有操作权限。
+    /// </summary>
+    public async Task<bool> UnblockFileAsync(string path, CancellationToken cancellationToken = default)
+    {
+        if (!_useService || _serviceClient is null || string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            ServiceStatus? status;
+            if (ElevationHelper.IsElevated)
+            {
+                status = await _serviceClient.UnblockFileAsync(path, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                status = await ElevationHelper.RunElevatedServiceCommandAsync("unblock", null, cancellationToken, path)
+                    .ConfigureAwait(false);
+            }
+
+            if (status is null)
+            {
+                return false;
+            }
+
+            _serviceStatus = status;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task ApplyCloudSettingsAsync(bool enabled, string endpoint, CloudQueryPolicy policy, string? newApiKey, bool clearApiKey)
     {
         EnsureReady();

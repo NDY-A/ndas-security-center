@@ -2,6 +2,7 @@ using Aegis.App.Services;
 using Aegis.Core.Models;
 using Aegis.Core.Scanning;
 using Aegis.Core.Service;
+using Aegis.Hips;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -158,18 +159,24 @@ public sealed partial class ProtectionHistoryPage : Page
             }
         }
 
+        var scanFindingCount = findings.Count;
+        // 实时防护日志里的报毒直接并入扫描发现区（带隔离 / 删除 / 允许操作）。
+        var knownPaths = findings
+            .Select(row => row.Result.FilePath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var realtimeRows = HipsFindingProjection.FromEvents(services.HipsEvents)
+            .Where(finding => !knownPaths.Contains(finding.FilePath))
+            .Select(finding => CreateRow(finding, finding.ScannedAt))
+            .ToList();
+        findings.InsertRange(0, realtimeRows);
+
         FindingsList.ItemsSource = findings;
         FindingsList.Visibility = findings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyFindingsPanel.Visibility = findings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var totalScans = scanCount + runningCount;
-        FindingsSummaryText.Text = totalScans == 0
-            ? "尚未运行扫描。"
-            : findings.Count == 0
-                ? (runningCount > 0
-                    ? $"正在进行 {runningCount} 次扫描，尚未发现威胁。"
-                    : $"最近 {scanCount} 次扫描未发现威胁。")
-                : $"最近 {totalScans} 次扫描共 {findings.Count} 个发现项" +
-                  (runningCount > 0 ? "（扫描进行中，实时更新）。" : "。");
+        FindingsSummaryText.Text = DescribeFindingsSummary(totalScans, runningCount, scanCount,
+            scanFindingCount, realtimeRows.Count);
 
         var eventRows = services.HipsEvents.Select(HipsEventRow.From).ToArray();
         EventsList.ItemsSource = eventRows;
@@ -178,6 +185,33 @@ public sealed partial class ProtectionHistoryPage : Page
         EventsSummaryText.Text = eventRows.Length == 0
             ? "还没有主动防护事件。"
             : $"共 {eventRows.Length} 条事件。";
+    }
+
+    private static string DescribeFindingsSummary(int totalScans, int runningCount, int scanCount,
+        int scanFindingCount, int realtimeCount)
+    {
+        var parts = new List<string>();
+        if (totalScans > 0)
+        {
+            var scanText = scanFindingCount > 0
+                ? $"最近 {totalScans} 次扫描共 {scanFindingCount} 个发现项"
+                : runningCount > 0
+                    ? $"正在进行 {runningCount} 次扫描，尚未发现威胁"
+                    : $"最近 {scanCount} 次扫描未发现威胁";
+            if (scanFindingCount > 0 && runningCount > 0)
+            {
+                scanText += "（扫描进行中，实时更新）";
+            }
+
+            parts.Add(scanText);
+        }
+
+        if (realtimeCount > 0)
+        {
+            parts.Add($"实时防护日志报毒 {realtimeCount} 项");
+        }
+
+        return parts.Count == 0 ? "尚未运行扫描。" : string.Join("；", parts) + "。";
     }
 
     private static FileScanResult FromServiceFinding(ServiceScanFinding finding)
@@ -263,6 +297,8 @@ public sealed partial class ProtectionHistoryPage : Page
 
         try
         {
+            // 实时防护锁定的文件先让服务解除锁定，才能移入隔离区。
+            await App.Services.UnblockFileAsync(row.Result.FilePath);
             await App.Services.Quarantine.QuarantineAsync(row.Result);
             row.MarkHandled("已隔离");
             ShowInfo(InfoBarSeverity.Success, "已隔离", row.Result.FileName + " 已移入隔离区。");
@@ -288,6 +324,8 @@ public sealed partial class ProtectionHistoryPage : Page
 
         try
         {
+            // 实时防护锁定的文件先让服务解除锁定，才能删除。
+            await App.Services.UnblockFileAsync(row.Result.FilePath);
             var attributes = File.GetAttributes(row.Result.FilePath);
             if ((attributes & FileAttributes.ReadOnly) != 0)
             {
@@ -311,12 +349,6 @@ public sealed partial class ProtectionHistoryPage : Page
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(row.Result.Sha256))
-        {
-            ShowInfo(InfoBarSeverity.Warning, "无法允许", "这个发现项没有可用的 SHA-256。");
-            return;
-        }
-
         if (!await ConfirmAsync("允许此文件",
                 $"将 {row.Result.FileName} 的 SHA-256 加入白名单？之后扫描和实时防护都会跳过此文件。", "允许"))
         {
@@ -325,7 +357,21 @@ public sealed partial class ProtectionHistoryPage : Page
 
         try
         {
-            await App.Services.AllowHashAsync(row.Result.Sha256);
+            var sha256 = row.Result.Sha256;
+            if (string.IsNullOrWhiteSpace(sha256))
+            {
+                // 被实时防护锁定的文件先解除锁定，才能读取并计算 SHA-256。
+                await App.Services.UnblockFileAsync(row.Result.FilePath);
+                sha256 = HipsFindingProjection.TryGetSha256(row.Result.FilePath);
+            }
+
+            if (string.IsNullOrWhiteSpace(sha256))
+            {
+                ShowInfo(InfoBarSeverity.Warning, "无法允许", "这个发现项没有可用的 SHA-256。");
+                return;
+            }
+
+            await App.Services.AllowHashAsync(sha256);
             row.MarkHandled("已允许");
             ShowInfo(InfoBarSeverity.Success, "已加入白名单", row.Result.FileName + " 以后会被扫描和实时防护跳过。");
         }

@@ -10,6 +10,7 @@ public sealed class AdminOperationRequest
 {
     public string Command { get; set; } = "configure";
     public ServiceConfiguration? Settings { get; set; }
+    public string? Path { get; set; }
 }
 
 public sealed class AdminOperationResponse
@@ -64,13 +65,14 @@ public static class ElevationHelper
     /// 不等同于把整个界面提权重启；结果经临时文件回传。
     /// </summary>
     public static async Task<ServiceStatus> RunElevatedServiceCommandAsync(
-        string command, ServiceConfiguration? configuration, CancellationToken cancellationToken = default)
+        string command, ServiceConfiguration? configuration, CancellationToken cancellationToken = default,
+        string? path = null)
     {
         var requestPath = Path.Combine(Path.GetTempPath(), $"ndas-admin-{Guid.NewGuid():N}.request.json");
         var responsePath = requestPath + ".response.json";
         try
         {
-            var request = new AdminOperationRequest { Command = command, Settings = configuration };
+            var request = new AdminOperationRequest { Command = command, Settings = configuration, Path = path };
             await File.WriteAllTextAsync(requestPath, JsonSerializer.Serialize(request, JsonDefaults.Web), cancellationToken)
                 .ConfigureAwait(false);
 

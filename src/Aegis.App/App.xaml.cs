@@ -175,6 +175,7 @@ public partial class App : Application
                 "configure" when request.Settings is not null => await client.ConfigureAsync(request.Settings).ConfigureAwait(false),
                 "contain-abort" => await client.AbortContainmentAsync().ConfigureAwait(false),
                 "sysmon-install" => await client.InstallSysmonAsync().ConfigureAwait(false),
+                "unblock" when !string.IsNullOrWhiteSpace(request.Path) => await client.UnblockFileAsync(request.Path!).ConfigureAwait(false),
                 _ => throw new InvalidOperationException("不支持的管理员操作：" + request.Command)
             };
 

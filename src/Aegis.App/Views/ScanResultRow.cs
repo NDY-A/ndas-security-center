@@ -50,7 +50,7 @@ public sealed class ScanResultRow : INotifyPropertyChanged
             Detail = detection is null
                 ? string.Join(" · ", finding.Notes.Take(2))
                 : $"{detection.RuleId} · {detection.Description}",
-            ScoreText = $"评分 {finding.Score}",
+            ScoreText = finding.Score > 0 ? $"评分 {finding.Score}" : string.Empty,
             TimeText = completedAt is { } time ? time.ToLocalTime().ToString("MM-dd HH:mm") : string.Empty,
             BadgeBackground = malicious
                 ? BrushResource("AegisDangerSoftBrush", Color.FromArgb(255, 253, 231, 233))
