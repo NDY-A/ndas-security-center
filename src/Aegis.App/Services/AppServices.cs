@@ -20,7 +20,7 @@ namespace Aegis.App.Services;
 public sealed class AppServices : IAsyncDisposable
 {
     public const string ProductName = "NDAS 安全中心";
-    public const string ProductVersion = "0.1.2.0-LTSC";
+    public const string ProductVersion = "0.1.3.0-LTSC";
 
     private readonly object _initLock = new();
     private readonly object _scannerLock = new();
