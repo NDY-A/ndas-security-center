@@ -59,4 +59,5 @@ public sealed class SignatureCounts
     public int Ips { get; set; }
     public int YaraRules { get; set; }
     public int SpecialPaths { get; set; }
+    public int IoaRules { get; set; }
 }

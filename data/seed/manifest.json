@@ -104,6 +104,10 @@
     "yara/rules.yar": {
       "sha256": "d28d12d74ce5c1afd437bbb961dfbd972814264613fbe4eb54ba63f7805ca95b",
       "bytes": 1152364
+    },
+    "ioa/rules.json": {
+      "sha256": "9d9ab6d9d4be23f7f3086ae22d7eedc8fec871d0157f8e274614f26146029cf8",
+      "bytes": 14727
     }
   },
   "counts": {
@@ -111,6 +115,7 @@
     "domains": 112264,
     "ips": 1353,
     "yaraRules": 97993,
-    "specialPaths": 188
+    "specialPaths": 188,
+    "ioaRules": 38
   }
 }

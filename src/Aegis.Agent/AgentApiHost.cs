@@ -481,6 +481,20 @@ public sealed class AgentApiHost : IAsyncDisposable
                 lastScore = serviceStatus?.SandboxLastScore ?? 0,
                 lastAt = serviceStatus?.SandboxLastAt,
                 lastError = serviceStatus?.SandboxLastError
+            },
+            ioa = new
+            {
+                enabled = serviceStatus?.IoaEnabled ?? false,
+                autoTerminateCritical = serviceStatus?.IoaAutoTerminateCritical ?? false,
+                active = serviceStatus?.IoaActive ?? false,
+                sysmonInstalled = serviceStatus?.IoaSysmonInstalled ?? false,
+                sysmonRunning = serviceStatus?.IoaSysmonRunning ?? false,
+                sysmonVersion = serviceStatus?.IoaSysmonVersion,
+                sysmonState = serviceStatus?.IoaSysmonState,
+                ruleCount = serviceStatus?.IoaRuleCount ?? 0,
+                hits = serviceStatus?.IoaTotalHits ?? 0,
+                lastHitAt = serviceStatus?.IoaLastHitAt,
+                lastError = serviceStatus?.IoaLastError
             }
         });
     }

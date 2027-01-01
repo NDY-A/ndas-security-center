@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Aegis.Core.Infrastructure;
+using Aegis.Core.Ioa;
 using Aegis.Core.Yara;
 using Aegis.ML;
 
@@ -43,7 +44,8 @@ public sealed class SignatureRepository
                     Path.Combine(_seedDirectory, "yara"),
                     Path.Combine(_seedDirectory, SpecialPathMatcher.FileName),
                     Path.Combine(_seedDirectory, TrustedHashIndex.RelativePath),
-                    includeExtendedRulePack).ConfigureAwait(false);
+                    includeExtendedRulePack,
+                    Path.Combine(_seedDirectory, "ioa", "rules.json")).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -81,6 +83,7 @@ public sealed class SignatureRepository
                 IpAddresses = snapshot.IpAddresses,
                 Yara = snapshot.Yara,
                 SpecialPaths = snapshot.SpecialPaths,
+                IoaRules = snapshot.IoaRules,
                 TrustedHashes = snapshot.TrustedHashes,
                 ExtendedRuleEngineIIEnabled = snapshot.ExtendedRuleEngineIIEnabled,
                 ExtendedRulePackSkippedFiles = snapshot.ExtendedRulePackSkippedFiles,
@@ -95,7 +98,8 @@ public sealed class SignatureRepository
 
     public static async Task<SignatureSnapshot> LoadDirectoryAsync(string directory, CancellationToken cancellationToken,
         string? yaraFallbackDirectory = null, string? specialPathFallbackFile = null,
-        string? trustedHashFallbackFile = null, bool includeExtendedRulePack = true)
+        string? trustedHashFallbackFile = null, bool includeExtendedRulePack = true,
+        string? ioaFallbackFile = null)
     {
         var manifestPath = Path.Combine(directory, "manifest.json");
         var manifest = await SignatureManifest.ReadAsync(manifestPath, cancellationToken).ConfigureAwait(false);
@@ -202,6 +206,47 @@ public sealed class SignatureRepository
             var specialResult = await SpecialPathParser.ParseAsync(stream, cancellationToken).ConfigureAwait(false);
             specialPaths = specialResult.Matcher;
             warnings.AddRange(specialResult.Warnings);
+        }
+
+        IoaRuleSet ioaRules = IoaRuleSet.Empty;
+        var ioaPath = Path.Combine(directory, SignatureUpdater.IoaRuleFileName);
+        if (File.Exists(ioaPath))
+        {
+            try
+            {
+                if (manifest.Files.TryGetValue(SignatureUpdater.IoaRuleFileName, out var ioaManifest) &&
+                    !string.IsNullOrWhiteSpace(ioaManifest.Sha256))
+                {
+                    await VerifyDigestAsync(ioaPath, SignatureUpdater.IoaRuleFileName, ioaManifest.Sha256, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                var ioaJson = await File.ReadAllTextAsync(ioaPath, cancellationToken).ConfigureAwait(false);
+                ioaRules = IoaRuleSet.Parse(ioaJson, SignatureUpdater.IoaRuleFileName);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                                  or InvalidDataException or IoaRuleParseException)
+            {
+                warnings.Add("行为规则库加载失败：" + SafeMessage(exception));
+                ioaRules = IoaRuleSet.Empty;
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(ioaFallbackFile) && File.Exists(ioaFallbackFile))
+        {
+            try
+            {
+                var fallbackJson = await File.ReadAllTextAsync(ioaFallbackFile, cancellationToken).ConfigureAwait(false);
+                ioaRules = IoaRuleSet.Parse(fallbackJson, "seed ioa/rules.json");
+                if (ioaRules.RuleCount > 0)
+                {
+                    warnings.Add("当前病毒库未包含行为规则库，已使用内置规则库。");
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                                  or IoaRuleParseException)
+            {
+                warnings.Add("内置行为规则库加载失败：" + SafeMessage(exception));
+            }
         }
 
         TrustedHashIndex trustedHashes = TrustedHashIndex.Empty;
@@ -315,6 +360,11 @@ public sealed class SignatureRepository
             {
                 warnings.Add($"特殊路径数量与清单不一致（清单 {manifest.Counts.SpecialPaths}，实际 {specialPaths.Count}）。");
             }
+
+            if (manifest.Counts.IoaRules != 0 && manifest.Counts.IoaRules != ioaRules.RuleCount)
+            {
+                warnings.Add($"行为规则数量与清单不一致（清单 {manifest.Counts.IoaRules}，实际 {ioaRules.RuleCount}）。");
+            }
         }
 
         ConfigureMlModels(directory);
@@ -332,6 +382,7 @@ public sealed class SignatureRepository
             IpAddresses = new IpMatcher(ipResult.Values),
             Yara = yaraRules,
             SpecialPaths = specialPaths,
+            IoaRules = ioaRules,
             TrustedHashes = trustedHashes,
             ExtendedRuleEngineIIEnabled = includeExtendedRulePack,
             ExtendedRulePackSkippedFiles = excludedYaraFiles?.Count ?? 0,

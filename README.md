@@ -23,6 +23,9 @@ user-mode HIPS, a WinUI 3 UI and a LocalSystem protection service. This is an
 - **持续后台扫描**：常驻扫描引擎默认开启，永不停歇轮转系统关键位置（桌面/下载/启动、
   Program Files、ProgramData、Temp、System32），全部经过 ML 模型；进程 CPU 占用上限 12%
 - **主动防护（HIPS）**：进程链、注入/侧载、Run/RunOnce 注册表变更；可选自动终止
+- **行为检测（IOA，基于 Sysmon）**：接入 Sysmon 事件日志，按可热更新的 IOA 规则库
+  判定行为（编码 PowerShell、LOLBin 滥用、LSASS 访问、进程注入等）；
+  Critical 命中默认自动终止进程
 - **处置**：检测即锁定、恶意进程自动终止、恶意 `SiPolicy.p7b` 备份后删除
 - **通知**：威胁通知；未处理威胁每分钟重复提醒；关闭实时防护时显示红色警示并通知
 - **服务自愈**：`NDASService` 崩溃后由 SCM 每 30 秒尝试重启（3 次，1 天重置）
@@ -55,7 +58,7 @@ powershell -ExecutionPolicy Bypass -File installer/build-msi.ps1 -WithoutAgent
 `NDAS-…-win-x64.msi`（完整）与 `NDAS-…-noagent-win-x64.msi`（不含
 `Program Files\NDAS\Agent`）。两者共用升级代码，切换变体建议先卸载或带版本号升级安装。主程序工程为
 `src/Aegis.App`，服务为 `src/Aegis.Service`，核心引擎为 `src/Aegis.Core`，
-HIPS 为 `src/Aegis.Hips`，ML 托管桥为 `src/Aegis.ML`，原生特征提取与推理为
+HIPS 为 `src/Aegis.Hips`，行为检测（Sysmon/IOA）为 `src/Aegis.Ioa`，ML 托管桥为 `src/Aegis.ML`，原生特征提取与推理为
 `native/AegisMl`（需 VS C++ 工具链；MSI 构建脚本会自动编译）。
 
 模型训练：`ml/train/train_lightgbm.py`（LightGBM → ONNX，特征由
@@ -118,6 +121,23 @@ HIPS 为 `src/Aegis.Hips`，ML 托管桥为 `src/Aegis.ML`，原生特征提取�
 - 已知限制：每次重载都会完整解析全部 YARA 规则并重建匹配结构；加载 9.7 万条
   扩展规则时进程峰值内存约 4–5 GB、单次重载需数十秒 CPU。规则集越大，
   启动与重载开销越高。
+
+### 行为检测（Sysmon）
+
+- 行为遥测来自微软 Sysinternals 的 **Sysmon**（`Microsoft-Windows-Sysmon/Operational`
+  事件日志）。**NDAS 不分发 Sysmon**：Sysinternals 许可不允许随软件二次分发。
+  启用「行为检测（Sysmon）」（默认开启）后，NDAS 防护服务会在后台从
+  `download.sysinternals.com` 下载 Sysmon.zip、校验微软数字签名后安装，并用内置的
+  精简配置（进程创建、网络连接、模块加载、注册表自启、LSASS 访问、远程线程、
+  进程篡改等行为事件）启动。机器上已安装 Sysmon 时直接复用其事件日志，不改动已有配置。
+- IOA 规则库随病毒库更新热加载：`data/ioa/rules.json`（种子副本
+  `data/seed/ioa/rules.json`），无需重启。规则支持单事件匹配（字段正则）、
+  同进程多步序列（父子进程关联）与计数阈值；命中产生 `HIPS.IOA.<规则 id>` 事件并进入通知。
+- Critical 级命中在「Critical 级 IOA 命中自动终止进程」开启时（默认开启）会通过现有
+  进程终止逻辑结束进程；系统目录进程与 NDAS 自身不会被终止。
+- 卸载 NDAS 不会移除 Sysmon；如需移除请运行 `sysmon64.exe -u`。
+- Sysmon 的使用须遵守 Sysinternals 软件许可：
+  <https://learn.microsoft.com/sysinternals/license-terms>。
 
 ## 安全边界
 

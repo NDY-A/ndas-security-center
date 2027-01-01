@@ -104,6 +104,8 @@ public sealed partial class HipsPage : Page
             SandboxToggle.IsOn = settings.SandboxEnabled;
             SandboxRemediateToggle.IsOn = settings.SandboxAutoRemediate;
             ExtendedEngineIIToggle.IsOn = settings.ExtendedRuleEngineIIEnabled;
+            IoaToggle.IsOn = settings.IoaEnabled;
+            IoaAutoTerminateToggle.IsOn = settings.IoaAutoTerminateCritical;
             NotificationsToggle.IsOn = settings.NotificationsEnabled;
             AutoStartToggle.IsOn = settings.AutoStartEnabled;
         }
@@ -166,6 +168,7 @@ public sealed partial class HipsPage : Page
                 ? "已注册登录启动（--background，隐藏到托盘运行）。"
                 : "未注册登录启动。";
         UpdateExtendedEngineIIStatus(services, status);
+        UpdateIoaStatus(services, status);
 
         if (!services.IsInitialized)
         {
@@ -215,6 +218,131 @@ public sealed partial class HipsPage : Page
         ExtendedEngineIIStatusText.Text =
             $"当前运行：{(active ? "开启" : "关闭")} · 已加载 {loadedRules:N0} 条 YARA 规则" +
             (configured != active ? " · 重启 NDAS 后按新设置加载" : string.Empty);
+    }
+
+    private void UpdateIoaStatus(AppServices services, Aegis.Core.Service.ServiceStatus? status)
+    {
+        if (!services.IsInitialized)
+        {
+            IoaStatusText.Text = "行为检测：安全引擎正在初始化。";
+            SysmonInstallButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (!services.UseService || status?.IoaEnabled is not { } ioaEnabled)
+        {
+            IoaStatusText.Text = "行为检测：需要安装并运行新版 NDAS 防护服务（旧版服务不支持）。";
+            SysmonInstallButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var parts = new List<string>();
+        parts.Add(status.IoaSysmonState switch
+        {
+            "running" => "Sysmon 运行中" + (status.IoaSysmonVersion is { Length: > 0 } version ? " v" + version : string.Empty),
+            "stopped" => "Sysmon 已安装但未运行",
+            _ => "Sysmon 未安装"
+        });
+        if (!ioaEnabled)
+        {
+            parts.Add("行为检测已关闭");
+        }
+        else if (!status.IoaActive)
+        {
+            parts.Add("事件订阅未激活");
+        }
+
+        parts.Add($"IOA 规则 {status.IoaRuleCount} 条");
+        parts.Add($"累计命中 {status.IoaTotalHits}");
+        if (status.IoaLastError is { Length: > 0 } error)
+        {
+            parts.Add("错误：" + error);
+        }
+
+        IoaStatusText.Text = "行为检测：" + string.Join(" · ", parts);
+        SysmonInstallButton.Visibility = ioaEnabled && status.IoaSysmonState != "running"
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private async void IoaToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressToggles || !_ready || IoaToggle.IsOn == App.Services.Settings.IoaEnabled)
+        {
+            return;
+        }
+
+        var enabled = IoaToggle.IsOn;
+        try
+        {
+            await App.Services.SetIoaEnabledAsync(enabled);
+            ShowIoaInfo(InfoBarSeverity.Informational, enabled ? "行为检测已开启" : "行为检测已关闭",
+                enabled ? "服务会在后台下载/安装 Sysmon 并订阅行为事件。" : "不再消费 Sysmon 行为事件。");
+        }
+        catch (Exception exception)
+        {
+            ShowIoaInfo(InfoBarSeverity.Error, "保存失败", exception.Message);
+            RevertToggle(IoaToggle, !enabled);
+        }
+
+        RefreshStatus();
+    }
+
+    private async void IoaAutoTerminateToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressToggles || !_ready ||
+            IoaAutoTerminateToggle.IsOn == App.Services.Settings.IoaAutoTerminateCritical)
+        {
+            return;
+        }
+
+        var enabled = IoaAutoTerminateToggle.IsOn;
+        try
+        {
+            await App.Services.SetIoaAutoTerminateCriticalAsync(enabled);
+            ShowIoaInfo(enabled ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
+                enabled ? "IOA 高危自动终止已开启" : "已切回仅告警",
+                enabled
+                    ? "Critical 级 IOA 命中会尝试终止进程；系统目录和 NDAS 自身会被跳过。"
+                    : "IOA 命中只记录事件，不终止进程。");
+        }
+        catch (Exception exception)
+        {
+            ShowIoaInfo(InfoBarSeverity.Error, "保存失败", exception.Message);
+            RevertToggle(IoaAutoTerminateToggle, !enabled);
+        }
+
+        RefreshStatus();
+    }
+
+    private async void SysmonInstallButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            SysmonInstallButton.IsEnabled = false;
+            ShowIoaInfo(InfoBarSeverity.Informational, "正在安装 Sysmon",
+                "服务正在从微软官网下载并安装 Sysmon，请稍候…");
+            var status = await App.Services.RetrySysmonInstallAsync();
+            if (status?.IoaSysmonState == "running")
+            {
+                ShowIoaInfo(InfoBarSeverity.Success, "Sysmon 已就绪", "行为检测已可使用。");
+            }
+            else
+            {
+                ShowIoaInfo(InfoBarSeverity.Error, "Sysmon 安装未完成",
+                    status?.LastError ?? status?.IoaLastError
+                    ?? "请查看日志 %ProgramData%\\NDAS\\logs\\sysmon-install.log。");
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowIoaInfo(InfoBarSeverity.Error, "Sysmon 安装失败", exception.Message);
+        }
+        finally
+        {
+            SysmonInstallButton.IsEnabled = true;
+            RefreshStatus();
+        }
     }
 
     private void UpdateSandboxStatus(AppServices services, Aegis.Core.Service.ServiceStatus? status)
@@ -934,6 +1062,14 @@ public sealed partial class HipsPage : Page
         ExtendedEngineIIInfo.Title = title;
         ExtendedEngineIIInfo.Message = message;
         ExtendedEngineIIInfo.IsOpen = true;
+    }
+
+    private void ShowIoaInfo(InfoBarSeverity severity, string title, string message)
+    {
+        IoaInfo.Severity = severity;
+        IoaInfo.Title = title;
+        IoaInfo.Message = message;
+        IoaInfo.IsOpen = true;
     }
 }
 

@@ -236,6 +236,18 @@ public sealed class IpcServer
                             status = _host.GetStatus();
                         }
                     }
+                    else if (request?.Command.Equals("sysmon-install", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        if (!TryAuthorizeWrite(pipe, "安装 Sysmon", out var authError))
+                        {
+                            status = _host.GetStatus();
+                            status.LastError = authError;
+                        }
+                        else
+                        {
+                            status = await _host.InstallSysmonAsync(cancellationToken).ConfigureAwait(false);
+                        }
+                    }
                     else
                     {
                         status = _host.GetStatus();

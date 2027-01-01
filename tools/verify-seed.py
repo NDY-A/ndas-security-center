@@ -32,7 +32,9 @@ def main() -> int:
         return 1
 
     counts = manifest.get("counts", {})
-    print(f"seed ok: {manifest.get('version')} specialPaths={counts.get('specialPaths')}")
+    print(
+        f"seed ok: {manifest.get('version')} specialPaths={counts.get('specialPaths')} "
+        f"ioaRules={counts.get('ioaRules')}")
     return 0
 
 

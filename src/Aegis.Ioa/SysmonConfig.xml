@@ -1,0 +1,94 @@
+<Sysmon schemaversion="4.90">
+  <!-- NDAS IOA 行为遥测配置：由 NDAS 服务写入并在安装 Sysmon 时使用（sysmon64.exe -i） -->
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <EventFiltering>
+    <!-- 全局排除：NDAS 自身进程 / 53 端口 DNS 噪声 -->
+    <RuleGroup name="ndas-exclude" groupRelation="or">
+      <ProcessCreate onmatch="exclude">
+        <Image condition="contains">\NDAS\</Image>
+      </ProcessCreate>
+      <ImageLoad onmatch="exclude">
+        <Image condition="contains">\NDAS\</Image>
+        <ImageLoaded condition="contains">\NDAS\</ImageLoaded>
+      </ImageLoad>
+      <NetworkConnect onmatch="exclude">
+        <Image condition="contains">\NDAS\</Image>
+        <DestinationPort condition="is">53</DestinationPort>
+      </NetworkConnect>
+      <FileCreate onmatch="exclude">
+        <TargetFilename condition="contains">\NDAS\</TargetFilename>
+      </FileCreate>
+      <DnsQuery onmatch="exclude">
+        <Image condition="contains">\NDAS\</Image>
+      </DnsQuery>
+      <CreateRemoteThread onmatch="exclude">
+        <SourceImage condition="contains">\NDAS\</SourceImage>
+      </CreateRemoteThread>
+      <ProcessAccess onmatch="exclude">
+        <SourceImage condition="contains">\Windows Defender\</SourceImage>
+        <SourceImage condition="contains">\NDAS\</SourceImage>
+      </ProcessAccess>
+      <ProcessTamper onmatch="exclude">
+        <Image condition="contains">\NDAS\</Image>
+      </ProcessTamper>
+      <FileDeleteDetected onmatch="exclude">
+        <Image condition="contains">\NDAS\</Image>
+      </FileDeleteDetected>
+    </RuleGroup>
+
+    <!-- ImageLoad：只收 Windows 目录之外的模块加载（用户可写位置的侧载） -->
+    <RuleGroup name="ndas-imageload" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <ImageLoaded condition="not begin with">C:\Windows\</ImageLoaded>
+      </ImageLoad>
+    </RuleGroup>
+
+    <!-- NetworkConnect：用户可写路径 + 常见 LOLBin 出网 -->
+    <RuleGroup name="ndas-netconnect" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="contains">\AppData\</Image>
+        <Image condition="contains">\Users\Public\</Image>
+        <Image condition="contains">\ProgramData\</Image>
+        <Image condition="end with">\certutil.exe</Image>
+        <Image condition="end with">\powershell.exe</Image>
+        <Image condition="end with">\pwsh.exe</Image>
+        <Image condition="end with">\mshta.exe</Image>
+        <Image condition="end with">\rundll32.exe</Image>
+        <Image condition="end with">\regsvr32.exe</Image>
+        <Image condition="end with">\wmic.exe</Image>
+        <Image condition="end with">\curl.exe</Image>
+        <Image condition="end with">\bitsadmin.exe</Image>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- FileCreate：只收 AppData / Windows\Temp / Startup 落点 -->
+    <RuleGroup name="ndas-filecreate" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains">\AppData\</TargetFilename>
+        <TargetFilename condition="contains">\Windows\Temp\</TargetFilename>
+        <TargetFilename condition="contains">\Startup\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- RegistryEvent：只收自启动 / IFEO / Winlogon / Services -->
+    <RuleGroup name="ndas-registry" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="contains">\Image File Execution Options\</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Winlogon\</TargetObject>
+        <TargetObject condition="contains">\CurrentControlSet\Services\</TargetObject>
+        <TargetObject condition="contains">\ControlSet001\Services\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- ProcessAccess：只收对 lsass 的访问（凭据窃取） -->
+    <RuleGroup name="ndas-processaccess" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="end with">\lsass.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- 其余事件类型仅受 ndas-exclude 组约束：ProcessCreate / DnsQuery / CreateRemoteThread /
+         ProcessTamper / FileDeleteDetected 全部采集（NDAS 自身除外），无需额外的 include 组 -->
+  </EventFiltering>
+</Sysmon>

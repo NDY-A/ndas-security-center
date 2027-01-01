@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
 using Aegis.Core.Infrastructure;
+using Aegis.Core.Ioa;
 using Aegis.Core.Models;
 using Aegis.Core.Network;
 using Aegis.Core.Remediation;
@@ -10,6 +11,7 @@ using Aegis.Core.Service;
 using Aegis.Core.Signatures;
 using Aegis.AgentHost;
 using Aegis.Hips;
+using Aegis.Ioa;
 using Aegis.Sandbox;
 
 namespace Aegis.Service;
@@ -28,6 +30,7 @@ public sealed partial class ProtectionHost : IDisposable
     private ScanOptions _scanOptions = ScanOptions.Default;
     private IReadOnlyList<string> _exclusions = Array.Empty<string>();
     private HipsService? _hips;
+    private IoaMonitor? _ioa;
     private FileBlocker? _blocker;
     private NetworkIocBlocker? _networkBlocker;
     private RealtimeFileMonitor? _fileMonitor;
@@ -100,6 +103,11 @@ public sealed partial class ProtectionHost : IDisposable
         _hips.ProcessObserved += OnProcessObserved;
         _hips.EventRaised += OnHipsEventForThreat;
         ApplyHipsState();
+
+        _ioa = new IoaMonitor(ServicePaths.DataRoot, ServicePaths.LogsRoot);
+        _ioa.UpdateRules(Volatile.Read(ref _snapshot)?.IoaRules ?? IoaRuleSet.Empty);
+        _ioa.Hit += OnIoaHit;
+        ApplyIoaState();
 
         _containment = new ContainmentService(
             ScanForContainmentAsync,
@@ -183,6 +191,13 @@ public sealed partial class ProtectionHost : IDisposable
             _hips.EventRaised -= OnHipsEventForThreat;
         }
 
+        if (_ioa is not null)
+        {
+            _ioa.Hit -= OnIoaHit;
+            _ioa.Dispose();
+            _ioa = null;
+        }
+
         _specialPathProbe?.Dispose();
         _specialPathProbe = null;
         _idleScan?.Dispose();
@@ -233,6 +248,7 @@ public sealed partial class ProtectionHost : IDisposable
         var snapshot = Volatile.Read(ref _snapshot);
         var sandbox = _sandbox?.GetStatus();
         var agent = _agent?.GetStatus();
+        var ioaSysmon = _ioa?.Sysmon;
         return new ServiceStatus
         {
             ServiceRunning = !_disposed,
@@ -323,7 +339,23 @@ public sealed partial class ProtectionHost : IDisposable
             CasesAutoRemediated = Interlocked.Read(ref _casesAutoRemediated),
             Scan = BuildScanState(),
             ScanFindings = SnapshotScanFindings(),
-            Kernel = _kernelBridge.GetStatus()
+            Kernel = _kernelBridge.GetStatus(),
+            IoaEnabled = _settings.IoaEnabled,
+            IoaAutoTerminateCritical = _settings.IoaAutoTerminateCritical,
+            IoaActive = _ioa?.Active == true,
+            IoaSysmonInstalled = ioaSysmon is not null && ioaSysmon.State != SysmonState.NotInstalled,
+            IoaSysmonRunning = ioaSysmon?.State == SysmonState.InstalledRunning,
+            IoaSysmonVersion = ioaSysmon?.Version,
+            IoaSysmonState = ioaSysmon?.State switch
+            {
+                SysmonState.InstalledRunning => "running",
+                SysmonState.InstalledStopped => "stopped",
+                _ => "notInstalled"
+            },
+            IoaRuleCount = _ioa?.RuleCount ?? snapshot?.IoaRuleCount ?? 0,
+            IoaTotalHits = _ioa?.HitCount ?? 0,
+            IoaLastHitAt = _ioa?.LastHitAt,
+            IoaLastError = _ioa?.LastError
         };
     }
 
@@ -594,6 +626,7 @@ public sealed partial class ProtectionHost : IDisposable
 
         ApplyHipsState();
         ApplyNetworkBlockState();
+        ApplyIoaState();
         ApplyAgentState();
         return GetStatus();
     }
@@ -690,8 +723,13 @@ public sealed partial class ProtectionHost : IDisposable
             return;
         }
 
-        if (hipsEvent.RuleId is not ("HIPS.PROC.TOOL" or "HIPS.PROC.MODULE") ||
-            string.IsNullOrWhiteSpace(hipsEvent.ProcessPath))
+        var isIoa = hipsEvent.RuleId.StartsWith("HIPS.IOA.", StringComparison.Ordinal);
+        if (hipsEvent.RuleId is not ("HIPS.PROC.TOOL" or "HIPS.PROC.MODULE") && !isIoa)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(hipsEvent.ProcessPath))
         {
             return;
         }
@@ -710,6 +748,116 @@ public sealed partial class ProtectionHost : IDisposable
         {
             RecordActiveThreat(pid, hipsEvent.ProcessPath, hipsEvent.Title, hipsEvent.RuleId, 0);
         }
+    }
+
+    private void ApplyIoaState()
+    {
+        if (_ioa is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _ioa.Apply(_settings.IoaEnabled);
+        }
+        catch (Exception exception)
+        {
+            _lastError = "行为检测启动失败：" + exception.Message;
+        }
+    }
+
+    private void OnIoaHit(IoaHit hit)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var rule = hit.Rule;
+        var source = hit.Source;
+        var severity = rule.Severity switch
+        {
+            ThreatSeverity.Critical => HipsSeverity.Critical,
+            ThreatSeverity.High => HipsSeverity.High,
+            ThreatSeverity.Medium => HipsSeverity.Medium,
+            ThreatSeverity.Low => HipsSeverity.Low,
+            _ => HipsSeverity.Informational
+        };
+        var pid = source.ProcessId;
+        var terminated = false;
+        var terminateDetail = string.Empty;
+
+        if (rule.Severity == ThreatSeverity.Critical && _settings.IoaAutoTerminateCritical && pid > 0)
+        {
+            DateTime? startedLocal = null;
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                startedLocal = process.StartTime;
+            }
+            catch
+            {
+                // Process already exited or is inaccessible.
+            }
+
+            if (startedLocal is not null)
+            {
+                var eventLocal = hit.Timestamp.ToLocalTime().DateTime;
+                if ((startedLocal.Value - eventLocal).TotalSeconds > 2)
+                {
+                    terminateDetail = "进程启动时间晚于事件（疑似 PID 复用），跳过终止";
+                }
+                else
+                {
+                    terminated = ProcessRemediator.TryTerminate(pid,
+                        source.Image.Length > 0 ? source.Image : null, startedLocal, _exclusions,
+                        out terminateDetail);
+                }
+            }
+        }
+
+        var detail = string.IsNullOrWhiteSpace(rule.Description) ? rule.Name : $"{rule.Name}：{rule.Description}";
+        if (hit.Evidence.Length > 0)
+        {
+            detail += "｜" + hit.Evidence;
+        }
+
+        if (terminated)
+        {
+            detail += $"，已终止进程 PID {pid}";
+        }
+        else if (terminateDetail.Length > 0)
+        {
+            detail += "，" + terminateDetail;
+        }
+
+        _hips?.ReportEvent(new HipsEvent(
+            hit.Timestamp.ToLocalTime(),
+            $"HIPS.IOA.{rule.Id}",
+            rule.Name,
+            detail,
+            severity,
+            source.Image.Length > 0 ? source.Image : null,
+            source.CommandLine.Length > 0 ? source.CommandLine : null,
+            pid > 0 ? pid.ToString() : null,
+            terminated));
+    }
+
+    public async Task<ServiceStatus> InstallSysmonAsync(CancellationToken cancellationToken = default)
+    {
+        if (_ioa is not null)
+        {
+            await _ioa.EnsureSysmonAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var status = GetStatus();
+        if (_ioa?.LastError is { Length: > 0 } error)
+        {
+            status.LastError = error;
+        }
+
+        return status;
     }
 
     private void RecordActiveThreat(int pid, string path, string threatName, string source, int score)
@@ -1330,6 +1478,7 @@ public sealed partial class ProtectionHost : IDisposable
             Volatile.Write(ref _scanner, new AegisScanner(snapshot, null));
             _specialPathProbe?.Update(snapshot.SpecialPaths);
             _specialPathProbe?.Probe();
+            _ioa?.UpdateRules(snapshot.IoaRules);
         }
         catch
         {

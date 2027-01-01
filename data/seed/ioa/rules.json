@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "id": "ps-encoded-command",
+      "name": "PowerShell 编码命令",
+      "description": "PowerShell 进程使用 -EncodedCommand/-enc 等参数执行 Base64 编码命令。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\(powershell|pwsh)\\.exe$",
+        "commandLine": "(^|\\s)[-/](e|en|ec|enc|encodedcommand)(\\s|$)"
+      }
+    },
+    {
+      "id": "ps-download-cradle",
+      "name": "PowerShell 远程下载",
+      "description": "PowerShell 命令行调用 DownloadString/DownloadFile/WebClient 下载远程内容。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\(powershell|pwsh)\\.exe$",
+        "commandLine": "(downloadstring|downloadfile|net\\.webclient)"
+      }
+    },
+    {
+      "id": "ps-iex-http",
+      "name": "PowerShell 远程执行",
+      "description": "PowerShell 通过 Invoke-Expression/IEX 执行来自网络的代码。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\(powershell|pwsh)\\.exe$",
+        "commandLine": "(invoke-expression|iex).{0,120}(https?://|downloadstring|invoke-webrequest|iwr\\s)"
+      }
+    },
+    {
+      "id": "ps-hidden-window",
+      "name": "PowerShell 隐藏窗口",
+      "description": "PowerShell 以隐藏窗口方式运行，常见于脚本化投递。",
+      "severity": "Medium",
+      "event": 1,
+      "match": {
+        "image": "\\\\(powershell|pwsh)\\.exe$",
+        "commandLine": "[-/]w(indowstyle)?\\s+hidden"
+      }
+    },
+    {
+      "id": "ps-defender-exclusion",
+      "name": "PowerShell 添加 Defender 排除项",
+      "description": "PowerShell 调用 Add-MpPreference 添加 Defender 排除路径/进程/扩展名，常见于银狐等家族。",
+      "severity": "Critical",
+      "event": 1,
+      "match": {
+        "image": "\\\\(powershell|pwsh)\\.exe$",
+        "commandLine": "add-mppreference.{0,200}(exclusionpath|exclusionprocess|exclusionextension)"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "ps-defender-disable",
+      "name": "PowerShell 关闭 Defender 实时保护",
+      "description": "PowerShell 调用 Set-MpPreference 关闭实时监控。",
+      "severity": "Critical",
+      "event": 1,
+      "match": {
+        "image": "\\\\(powershell|pwsh)\\.exe$",
+        "commandLine": "set-mppreference.{0,200}disablerealtimemonitoring"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "certutil-download",
+      "name": "certutil 远程下载",
+      "description": "certutil 被用于从 HTTP(S) 下载文件（urlcache/verifyctl）。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\certutil\\.exe$",
+        "commandLine": "-(urlcache|verifyctl)\\s.*https?://"
+      }
+    },
+    {
+      "id": "bitsadmin-download",
+      "name": "BITS 后台下载",
+      "description": "bitsadmin 创建后台传输任务下载远程文件。",
+      "severity": "Medium",
+      "event": 1,
+      "match": {
+        "image": "\\\\bitsadmin\\.exe$",
+        "commandLine": "/transfer\\b"
+      }
+    },
+    {
+      "id": "mshta-remote",
+      "name": "mshta 加载远程内容",
+      "description": "mshta 执行远程 HTA 脚本。",
+      "severity": "Critical",
+      "event": 1,
+      "match": {
+        "image": "\\\\mshta\\.exe$",
+        "commandLine": "https?://"
+      }
+    },
+    {
+      "id": "rundll32-js",
+      "name": "rundll32 执行 JavaScript",
+      "description": "rundll32 以 javascript: 协议执行脚本，典型 LOLBin 滥用。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\rundll32\\.exe$",
+        "commandLine": "javascript:"
+      }
+    },
+    {
+      "id": "regsvr32-scrobj",
+      "name": "regsvr32 远程脚本",
+      "description": "regsvr32 以 /i:http 或 scrobj.dll 加载远程脚本（Squiblydoo）。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\regsvr32\\.exe$",
+        "commandLine": "(scrobj\\.dll|/i:https?://)"
+      }
+    },
+    {
+      "id": "wmic-process-create",
+      "name": "WMIC 创建进程",
+      "description": "wmic process call create 用于远程/间接执行。",
+      "severity": "Medium",
+      "event": 1,
+      "match": {
+        "image": "\\\\wmic\\.exe$",
+        "commandLine": "process\\s+call\\s+create"
+      }
+    },
+    {
+      "id": "vssadmin-delete-shadows",
+      "name": "删除卷影副本",
+      "description": "vssadmin delete shadows 常见于勒索软件前奏。",
+      "severity": "Critical",
+      "event": 1,
+      "match": {
+        "image": "\\\\vssadmin\\.exe$",
+        "commandLine": "delete\\s+shadows"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "wbadmin-delete-catalog",
+      "name": "删除备份目录",
+      "description": "wbadmin delete catalog 破坏备份，常见于勒索软件前奏。",
+      "severity": "Critical",
+      "event": 1,
+      "match": {
+        "image": "\\\\wbadmin\\.exe$",
+        "commandLine": "delete\\s+catalog"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "bcdedit-set",
+      "name": "修改启动配置",
+      "description": "bcdedit /set 修改启动配置（如禁用恢复/忽略完整性检查）。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\bcdedit\\.exe$",
+        "commandLine": "/set\\b"
+      }
+    },
+    {
+      "id": "wevtutil-clear-log",
+      "name": "清空事件日志",
+      "description": "wevtutil cl 清空安全/系统事件日志。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\wevtutil\\.exe$",
+        "commandLine": "\\bcl\\b"
+      }
+    },
+    {
+      "id": "schtasks-create",
+      "name": "创建计划任务",
+      "description": "schtasks /create 创建计划任务，常见于持久化。",
+      "severity": "Medium",
+      "event": 1,
+      "match": {
+        "image": "\\\\schtasks\\.exe$",
+        "commandLine": "/create\\b"
+      }
+    },
+    {
+      "id": "reg-run-add",
+      "name": "reg add 写启动项",
+      "description": "reg add 直接写入 Run/RunOnce 自启动键。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\(cmd|reg)\\.exe$",
+        "commandLine": "reg\\s+add.{0,200}currentversion\\\\run"
+      }
+    },
+    {
+      "id": "curl-download",
+      "name": "curl 下载文件",
+      "description": "curl.exe 从网络下载内容。",
+      "severity": "Medium",
+      "event": 1,
+      "match": {
+        "image": "\\\\curl\\.exe$",
+        "commandLine": "https?://"
+      }
+    },
+    {
+      "id": "wscript-userdir-script",
+      "name": "脚本宿主执行用户目录脚本",
+      "description": "wscript/cscript 执行 AppData/ProgramData/Temp 等用户可写目录下的脚本文件。",
+      "severity": "High",
+      "event": 1,
+      "match": {
+        "image": "\\\\(wscript|cscript)\\.exe$",
+        "commandLine": "\\\\(appdata|users\\\\public|programdata|windows\\\\temp)\\.+\\.(js|jse|vbs|vbe|wsf|wsh)\\b"
+      }
+    },
+    {
+      "id": "office-spawns-script",
+      "name": "Office 派生脚本解释器",
+      "description": "Office 进程在 120 秒内启动 PowerShell/mshta/rundll32 等脚本宿主，符合钓鱼投递链特征。",
+      "severity": "High",
+      "sequence": {
+        "windowSeconds": 120,
+        "steps": [
+          {
+            "event": 1,
+            "keyField": "processGuid",
+            "match": {
+              "image": "\\\\(winword|excel|powerpnt|wps|et|wpp|outlook|onenote)\\.exe$"
+            }
+          },
+          {
+            "event": 1,
+            "keyField": "parentProcessGuid",
+            "match": {
+              "image": "\\\\(powershell|pwsh|cmd|mshta|wscript|cscript|rundll32|regsvr32|certutil|bitsadmin|curl|installutil|msbuild)\\.exe$"
+            }
+          }
+        ]
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "browser-spawns-script",
+      "name": "浏览器派生脚本解释器",
+      "description": "浏览器进程在 120 秒内启动脚本宿主，符合假下载站/钓鱼链特征。",
+      "severity": "High",
+      "sequence": {
+        "windowSeconds": 120,
+        "steps": [
+          {
+            "event": 1,
+            "keyField": "processGuid",
+            "match": {
+              "image": "\\\\(chrome|msedge|firefox)\\.exe$"
+            }
+          },
+          {
+            "event": 1,
+            "keyField": "parentProcessGuid",
+            "match": {
+              "image": "\\\\(powershell|pwsh|mshta|wscript|cscript|rundll32|regsvr32|certutil|bitsadmin)\\.exe$"
+            }
+          }
+        ]
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "lsass-access",
+      "name": "LSASS 凭据访问",
+      "description": "非系统进程以高权限掩码打开 lsass.exe，疑似凭据窃取。",
+      "severity": "Critical",
+      "event": 10,
+      "match": {
+        "targetImage": "\\\\lsass\\.exe$",
+        "grantedAccess": "^0x(1010|1410|1438|143a|1038|1fffff)$"
+      },
+      "exclude": {
+        "sourceImage": "\\\\(msmpeng|mssense|csrss|services|wininit|lsass|svchost|aegis[A-Za-z]*|ndas[A-Za-z]*)\\.exe$"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "remote-thread-lsass",
+      "name": "远程线程写入 LSASS",
+      "description": "对 lsass.exe 创建远程线程。",
+      "severity": "Critical",
+      "event": 8,
+      "match": {
+        "targetImage": "\\\\lsass\\.exe$"
+      },
+      "exclude": {
+        "sourceImage": "\\\\(msmpeng|mssense|ndas[A-Za-z]*|aegis[A-Za-z]*)\\.exe$"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "remote-thread-user-image",
+      "name": "用户目录进程创建远程线程",
+      "description": "来自 AppData/ProgramData/Temp 等用户可写目录的进程向其他进程创建远程线程（注入）。",
+      "severity": "High",
+      "event": 8,
+      "match": {
+        "sourceImage": "\\\\(appdata|users\\\\public|programdata|windows\\\\temp)\\.+\\.exe$"
+      }
+    },
+    {
+      "id": "ps-outbound-nonweb",
+      "name": "PowerShell 非 Web 端口出网",
+      "description": "PowerShell 连接非 80/443/53 端口，疑似反弹 shell 或 C2。",
+      "severity": "Medium",
+      "event": 3,
+      "match": {
+        "image": "\\\\(powershell|pwsh)\\.exe$",
+        "destinationPort": "^(?!80$|443$|53$)\\d+$"
+      }
+    },
+    {
+      "id": "certutil-outbound",
+      "name": "certutil 网络连接",
+      "description": "certutil 连接非 Web 端口。",
+      "severity": "Medium",
+      "event": 3,
+      "match": {
+        "image": "\\\\certutil\\.exe$",
+        "destinationPort": "^(?!80$|443$|53$)\\d+$"
+      }
+    },
+    {
+      "id": "mshta-outbound",
+      "name": "mshta 网络连接",
+      "description": "mshta 进程发起网络连接。",
+      "severity": "High",
+      "event": 3,
+      "match": {
+        "image": "\\\\mshta\\.exe$"
+      }
+    },
+    {
+      "id": "rundll32-outbound",
+      "name": "rundll32 网络连接",
+      "description": "rundll32 进程发起网络连接。",
+      "severity": "High",
+      "event": 3,
+      "match": {
+        "image": "\\\\rundll32\\.exe$"
+      }
+    },
+    {
+      "id": "regsvr32-outbound",
+      "name": "regsvr32 网络连接",
+      "description": "regsvr32 进程发起网络连接。",
+      "severity": "High",
+      "event": 3,
+      "match": {
+        "image": "\\\\regsvr32\\.exe$"
+      }
+    },
+    {
+      "id": "run-key-url",
+      "name": "启动项写入 URL",
+      "description": "Run/RunOnce 注册表值包含 HTTP(S) 地址。",
+      "severity": "High",
+      "event": 13,
+      "match": {
+        "targetObject": "\\\\currentversion\\\\run(once)?\\\\",
+        "details": "https?://"
+      }
+    },
+    {
+      "id": "run-key-script-host",
+      "name": "启动项指向脚本宿主",
+      "description": "Run/RunOnce 注册表值调用 PowerShell/mshta/rundll32 等脚本宿主。",
+      "severity": "High",
+      "event": 13,
+      "match": {
+        "targetObject": "\\\\currentversion\\\\run(once)?\\\\",
+        "details": "(powershell|pwsh|mshta|wscript|cscript|rundll32|regsvr32|cmd\\.exe)"
+      }
+    },
+    {
+      "id": "ifeo-debugger",
+      "name": "IFEO Debugger 劫持",
+      "description": "在 Image File Execution Options 下写入 Debugger 值（映像劫持/粘滞键后门）。",
+      "severity": "Critical",
+      "event": 13,
+      "match": {
+        "targetObject": "\\\\image file execution options\\\\.+\\\\debugger$"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "winlogon-shell",
+      "name": "Winlogon Shell/Userinit 修改",
+      "description": "写入 Winlogon Shell/Userinit 值（非默认值）。",
+      "severity": "Medium",
+      "event": 13,
+      "match": {
+        "targetObject": "\\\\currentversion\\\\winlogon\\\\(shell|userinit)$"
+      },
+      "exclude": {
+        "details": "^(explorer\\.exe|userinit\\.exe,?|C:\\\\windows\\\\system32\\\\userinit\\.exe,?)$"
+      }
+    },
+    {
+      "id": "unsigned-dll-in-script-host",
+      "name": "脚本宿主加载未签名用户目录 DLL",
+      "description": "PowerShell/rundll32 等进程加载了用户可写目录下未签名的 DLL。",
+      "severity": "High",
+      "event": 7,
+      "match": {
+        "image": "\\\\(powershell|pwsh|rundll32|regsvr32|mshta|dllhost|wscript|cscript)\\.exe$",
+        "imageLoaded": "\\\\(appdata|users\\\\public|programdata|windows\\\\temp)\\.+\\.dll$",
+        "signed": "^false$"
+      }
+    },
+    {
+      "id": "process-tamper",
+      "name": "进程篡改",
+      "description": "Sysmon 检测到进程篡改（映像空洞化/替换/解映射/删除）。",
+      "severity": "Critical",
+      "event": 25,
+      "match": {
+        "tamperType": "(hollow|replac|unmap|delet)"
+      },
+      "cooldownSeconds": 600
+    },
+    {
+      "id": "startup-folder-write",
+      "name": "启动文件夹写入",
+      "description": "向用户启动文件夹写入可执行文件/脚本/快捷方式。",
+      "severity": "High",
+      "event": 11,
+      "match": {
+        "targetFilename": "\\\\start menu\\\\programs\\\\startup\\\\.+\\.(exe|bat|cmd|ps1|vbs|js|scr|lnk)$"
+      }
+    },
+    {
+      "id": "run-key-burst",
+      "name": "启动项批量写入",
+      "description": "同一进程 60 秒内 3 次以上写入 Run/RunOnce 注册表值。",
+      "severity": "Medium",
+      "event": 13,
+      "match": {
+        "targetObject": "\\\\currentversion\\\\run(once)?\\\\"
+      },
+      "threshold": {
+        "minMatches": 3,
+        "windowSeconds": 60,
+        "keyField": "processGuid"
+      },
+      "cooldownSeconds": 600
+    }
+  ]
+}

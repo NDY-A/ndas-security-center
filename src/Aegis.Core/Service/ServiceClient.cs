@@ -29,6 +29,9 @@ public sealed class ServiceClient
     public Task<ServiceStatus?> CancelScanAsync(CancellationToken cancellationToken = default) =>
         SendAsync(new ServiceRequest { Command = "scan-cancel" }, cancellationToken);
 
+    public Task<ServiceStatus?> InstallSysmonAsync(CancellationToken cancellationToken = default) =>
+        SendAsync(new ServiceRequest { Command = "sysmon-install" }, cancellationToken);
+
     public async Task<bool> PingAsync(CancellationToken cancellationToken = default) =>
         await GetStatusAsync(cancellationToken).ConfigureAwait(false) is not null;
 

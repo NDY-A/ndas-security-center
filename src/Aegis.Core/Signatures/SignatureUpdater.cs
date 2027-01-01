@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Aegis.Core.Ioa;
 using Aegis.Core.Yara;
 
 namespace Aegis.Core.Signatures;
@@ -23,6 +24,7 @@ public sealed class SignatureUpdateResult
     public int DomainCount { get; init; }
     public int IpCount { get; init; }
     public int YaraRuleCount { get; init; }
+    public int IoaRuleCount { get; init; }
     public required DateTimeOffset CompletedAt { get; init; }
     public DateTimeOffset CheckedAt { get; init; } = DateTimeOffset.UtcNow;
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
@@ -32,6 +34,7 @@ public sealed class SignatureUpdater
 {
     public const string VersionFileName = "version.txt";
     public const string YaraRuleFileName = "yara/rules.yar";
+    public const string IoaRuleFileName = "ioa/rules.json";
     public const string DefenderPackManifestFileName = "manifest.json";
     public const string DefenderPackManifestPath = "yara/defender/manifest.json";
     public const string ExtendedPackRepository = "NDY-A/ndas-extended-yara";
@@ -41,6 +44,7 @@ public sealed class SignatureUpdater
     private const long MaxYaraFileBytes = SignatureFileLimits.MaxBytes;
     private const long MaxSpecialPathFileBytes = SignatureFileLimits.MaxBytes;
     private const long MaxTrustedAdditionsBytes = 8 * 1024 * 1024;
+    private const long MaxIoaRuleFileBytes = 2 * 1024 * 1024;
     private const int CopyBufferSize = 128 * 1024;
     private const double MinimumYaraRetentionRatio = 0.5;
     private const string AllowYaraRegressionEnvironmentVariable = "NDAS_ALLOW_YARA_REGRESSION";
@@ -170,6 +174,7 @@ public sealed class SignatureUpdater
                         DomainCount = currentManifest.Counts.Domains,
                         IpCount = currentManifest.Counts.Ips,
                         YaraRuleCount = currentManifest.Counts.YaraRules,
+                        IoaRuleCount = currentManifest.Counts.IoaRules,
                         CompletedAt = DateTimeOffset.UtcNow,
                         CheckedAt = DateTimeOffset.UtcNow,
                         Warnings = warnings
@@ -263,7 +268,8 @@ public sealed class SignatureUpdater
                     Domains = parsed.DomainCount,
                     Ips = parsed.IpCount,
                     YaraRules = parsed.YaraRules,
-                    SpecialPaths = parsed.SpecialPaths
+                    SpecialPaths = parsed.SpecialPaths,
+                    IoaRules = parsed.IoaRules
                 }
             };
 
@@ -284,6 +290,7 @@ public sealed class SignatureUpdater
                 DomainCount = parsed.DomainCount,
                 IpCount = parsed.IpCount,
                 YaraRuleCount = parsed.YaraRules,
+                IoaRuleCount = parsed.IoaRules,
                 CompletedAt = fetchedAt,
                 Warnings = warnings
             };
@@ -393,6 +400,18 @@ public sealed class SignatureUpdater
             if (!exception.Message.Contains("404", StringComparison.Ordinal))
             {
                 warnings.Add($"{source.Name} 未提供云端可信哈希补充：{SafeMessage(exception)}");
+            }
+        }
+
+        try
+        {
+            files[IoaRuleFileName] = await FetchAsync(IoaRuleFileName, MaxIoaRuleFileBytes).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (!exception.Message.Contains("404", StringComparison.Ordinal))
+            {
+                warnings.Add($"{source.Name} 未提供行为规则库：{SafeMessage(exception)}");
             }
         }
 
@@ -972,8 +991,31 @@ public sealed class SignatureUpdater
             }
         }
 
+        var ioaRules = 0;
+        if (files.TryGetValue(IoaRuleFileName, out var ioaPath))
+        {
+            try
+            {
+                var ioaJson = await File.ReadAllTextAsync(ioaPath, cancellationToken).ConfigureAwait(false);
+                var ioaSet = IoaRuleSet.Parse(ioaJson, IoaRuleFileName);
+                ioaRules = ioaSet.RuleCount;
+                if (ioaRules == 0)
+                {
+                    files.Remove(IoaRuleFileName);
+                    File.Delete(ioaPath);
+                    warnings.Add("下载的行为规则库没有有效规则，已忽略。");
+                }
+            }
+            catch (IoaRuleParseException exception)
+            {
+                files.Remove(IoaRuleFileName);
+                File.Delete(ioaPath);
+                warnings.Add($"下载的行为规则库无效，已忽略：{exception.Message}");
+            }
+        }
+
         return new ParsedCounts(hashResult.Entries.Count, domainResult.Values.Count, ipResult.Values.Count,
-            yaraRules, specialPaths, warnings);
+            yaraRules, specialPaths, ioaRules, warnings);
     }
 
     private static FileStream OpenRead(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -1042,5 +1084,5 @@ public sealed class SignatureUpdater
     private sealed record DownloadedSet(SignatureUpdateSource Source, Dictionary<string, string> Files, List<string> Warnings);
 
     private sealed record ParsedCounts(int HashCount, int DomainCount, int IpCount, int YaraRules,
-        int SpecialPaths, List<string> Warnings);
+        int SpecialPaths, int IoaRules, List<string> Warnings);
 }

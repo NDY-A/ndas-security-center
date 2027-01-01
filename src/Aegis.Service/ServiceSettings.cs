@@ -26,6 +26,8 @@ public sealed class ServiceSettings
     public bool ExtendedRuleEngineIIEnabled { get; set; }
     public bool AgentModeEnabled { get; set; } = true;
     public string InvestigationRemediateMode { get; set; } = "auto";
+    public bool IoaEnabled { get; set; } = true;
+    public bool IoaAutoTerminateCritical { get; set; } = true;
 
     public ServiceConfiguration ToConfiguration() => new()
     {
@@ -49,7 +51,9 @@ public sealed class ServiceSettings
         SandboxMaxRunSeconds = SandboxMaxRunSeconds,
         ExtendedRuleEngineIIEnabled = ExtendedRuleEngineIIEnabled,
         AgentModeEnabled = AgentModeEnabled,
-        InvestigationRemediateMode = InvestigationRemediateMode
+        InvestigationRemediateMode = InvestigationRemediateMode,
+        IoaEnabled = IoaEnabled,
+        IoaAutoTerminateCritical = IoaAutoTerminateCritical
     };
 
     public void Apply(ServiceConfiguration configuration)
@@ -81,6 +85,8 @@ public sealed class ServiceSettings
         InvestigationRemediateMode = configuration.InvestigationRemediateMode is "report" or "auto"
             ? configuration.InvestigationRemediateMode
             : "auto";
+        IoaEnabled = configuration.IoaEnabled;
+        IoaAutoTerminateCritical = configuration.IoaAutoTerminateCritical;
     }
 
     public void Save(string path)

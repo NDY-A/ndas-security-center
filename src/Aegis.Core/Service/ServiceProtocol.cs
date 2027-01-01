@@ -38,6 +38,8 @@ public sealed class ServiceConfiguration
     public bool AgentModeEnabled { get; set; } = true;
     public bool ExtendedRuleEngineIIEnabled { get; set; }
     public string InvestigationRemediateMode { get; set; } = "auto";
+    public bool IoaEnabled { get; set; } = true;
+    public bool IoaAutoTerminateCritical { get; set; } = true;
 }
 
 public static class AgentStates
@@ -139,6 +141,17 @@ public sealed class ServiceStatus
     public ServiceScanState? Scan { get; set; }
     public List<ServiceScanFinding> ScanFindings { get; set; } = new();
     public ServiceKernelStatus? Kernel { get; set; }
+    public bool? IoaEnabled { get; set; }
+    public bool? IoaAutoTerminateCritical { get; set; }
+    public bool IoaActive { get; set; }
+    public bool IoaSysmonInstalled { get; set; }
+    public bool IoaSysmonRunning { get; set; }
+    public string? IoaSysmonVersion { get; set; }
+    public string? IoaSysmonState { get; set; }
+    public int IoaRuleCount { get; set; }
+    public long IoaTotalHits { get; set; }
+    public DateTimeOffset? IoaLastHitAt { get; set; }
+    public string? IoaLastError { get; set; }
 }
 
 public sealed class ServiceThreatIncident

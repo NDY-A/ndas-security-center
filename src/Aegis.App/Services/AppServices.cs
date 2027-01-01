@@ -20,7 +20,7 @@ namespace Aegis.App.Services;
 public sealed class AppServices : IAsyncDisposable
 {
     public const string ProductName = "NDAS 安全中心";
-    public const string ProductVersion = "0.1.1.0-LTSC";
+    public const string ProductVersion = "0.1.2.0-LTSC";
 
     private readonly object _initLock = new();
     private readonly object _scannerLock = new();
@@ -748,6 +748,12 @@ public sealed class AppServices : IAsyncDisposable
         {
             Settings.ExtendedRuleEngineIIEnabled = extendedEngineII;
         }
+
+        if (status.IoaEnabled is { } ioaEnabled)
+        {
+            Settings.IoaEnabled = ioaEnabled;
+            Settings.IoaAutoTerminateCritical = status.IoaAutoTerminateCritical ?? Settings.IoaAutoTerminateCritical;
+        }
     }
 
     private ServiceConfiguration BuildServiceConfiguration() => new()
@@ -767,7 +773,9 @@ public sealed class AppServices : IAsyncDisposable
         SandboxMaxRunSeconds = Settings.SandboxMaxRunSeconds,
         ExtendedRuleEngineIIEnabled = Settings.ExtendedRuleEngineIIEnabled,
         AgentModeEnabled = Settings.AgentModeEnabled,
-        InvestigationRemediateMode = Settings.InvestigationRemediateMode
+        InvestigationRemediateMode = Settings.InvestigationRemediateMode,
+        IoaEnabled = Settings.IoaEnabled,
+        IoaAutoTerminateCritical = Settings.IoaAutoTerminateCritical
     };
 
     private async Task ApplyServiceConfigurationAsync()
@@ -858,7 +866,10 @@ public sealed class AppServices : IAsyncDisposable
                                    + $"|{status.InvestigationRemediateMode}"
                                    + $"|{status.Scan?.Active}|{status.Scan?.State}|{status.Scan?.FilesScanned}"
                                    + $"|{status.Scan?.Detections}|{status.Scan?.CompletedAt}|{status.Scan?.Error}"
-                                   + $"|{status.ScanFindings?.Count}|{status.Kernel?.State}";
+                                   + $"|{status.ScanFindings?.Count}|{status.Kernel?.State}"
+                                   + $"|{status.IoaEnabled}|{status.IoaActive}|{status.IoaSysmonState}"
+                                   + $"|{status.IoaSysmonVersion}|{status.IoaRuleCount}|{status.IoaTotalHits}"
+                                   + $"|{status.IoaLastHitAt}|{status.IoaLastError}";
                         _serviceStatus = status;
                         NotifyForNewServiceEvents(status);
                         if (!string.Equals(next, fingerprint, StringComparison.Ordinal))
@@ -1037,6 +1048,11 @@ public sealed class AppServices : IAsyncDisposable
         }
 
         if (ruleId.StartsWith("HIPS.SANDBOX.RESULT", StringComparison.OrdinalIgnoreCase))
+        {
+            return severity >= (int)HipsSeverity.Medium;
+        }
+
+        if (ruleId.StartsWith("HIPS.IOA", StringComparison.OrdinalIgnoreCase))
         {
             return severity >= (int)HipsSeverity.Medium;
         }
@@ -1634,6 +1650,60 @@ public sealed class AppServices : IAsyncDisposable
 
         await SaveSettingsAsync().ConfigureAwait(false);
         RaiseStateChanged();
+    }
+
+    public async Task SetIoaEnabledAsync(bool enabled)
+    {
+        EnsureReady();
+        EnsureElevatedSettings();
+        Settings.IoaEnabled = enabled;
+
+        if (_useService)
+        {
+            await ApplyServiceConfigurationAsync().ConfigureAwait(false);
+        }
+
+        await SaveSettingsAsync().ConfigureAwait(false);
+        RaiseStateChanged();
+    }
+
+    public async Task SetIoaAutoTerminateCriticalAsync(bool enabled)
+    {
+        EnsureReady();
+        EnsureElevatedSettings();
+        Settings.IoaAutoTerminateCritical = enabled;
+
+        if (_useService)
+        {
+            await ApplyServiceConfigurationAsync().ConfigureAwait(false);
+        }
+
+        await SaveSettingsAsync().ConfigureAwait(false);
+        RaiseStateChanged();
+    }
+
+    public async Task<ServiceStatus?> RetrySysmonInstallAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureReady();
+        EnsureElevatedSettings();
+        ServiceStatus? status;
+        if (ElevationHelper.IsElevated && _serviceClient is not null)
+        {
+            status = await _serviceClient.InstallSysmonAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            status = await ElevationHelper.RunElevatedServiceCommandAsync("sysmon-install", null, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (status is not null)
+        {
+            _serviceStatus = status;
+            RaiseStateChanged();
+        }
+
+        return status;
     }
 
     public async Task SetSandboxEnabledAsync(bool enabled)
