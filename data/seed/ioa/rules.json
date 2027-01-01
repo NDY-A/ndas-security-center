@@ -35,17 +35,6 @@
       }
     },
     {
-      "id": "ps-hidden-window",
-      "name": "PowerShell 隐藏窗口",
-      "description": "PowerShell 以隐藏窗口方式运行，常见于脚本化投递。",
-      "severity": "Low",
-      "event": 1,
-      "match": {
-        "image": "\\\\(powershell|pwsh)\\.exe$",
-        "commandLine": "[-/]w(indowstyle)?\\s+hidden"
-      }
-    },
-    {
       "id": "ps-defender-exclusion",
       "name": "PowerShell 添加 Defender 排除项",
       "description": "PowerShell 调用 Add-MpPreference 添加 Defender 排除路径/进程/扩展名，常见于银狐等家族。",

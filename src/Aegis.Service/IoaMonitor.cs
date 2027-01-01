@@ -162,6 +162,10 @@ public sealed class IoaMonitor : IDisposable
                     }
                 }
             }
+            else
+            {
+                ScheduleInstallRetry();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -173,6 +177,22 @@ public sealed class IoaMonitor : IDisposable
             {
                 _lastError = "Sysmon 安装异常：" + exception.Message;
             }
+
+            ScheduleInstallRetry();
+        }
+    }
+
+    private void ScheduleInstallRetry()
+    {
+        lock (_lock)
+        {
+            if (_disposed || !_enabled)
+            {
+                return;
+            }
+
+            _retryTimer?.Dispose();
+            _retryTimer = new Timer(_ => RetryTick(), null, TimeSpan.FromSeconds(120), Timeout.InfiniteTimeSpan);
         }
     }
 

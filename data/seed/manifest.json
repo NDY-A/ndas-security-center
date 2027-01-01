@@ -106,8 +106,8 @@
       "bytes": 1152364
     },
     "ioa/rules.json": {
-      "sha256": "148211d5714b9259a90f968a040c1c5ff28e1dc6496c7a430d25cad3775fb86c",
-      "bytes": 14801
+      "sha256": "a688067281d3a45aeef90b7007638b1dbdbbf9627befa9982557d857f33ae107",
+      "bytes": 14451
     }
   },
   "counts": {
@@ -116,6 +116,6 @@
     "ips": 1353,
     "yaraRules": 97993,
     "specialPaths": 188,
-    "ioaRules": 38
+    "ioaRules": 37
   }
 }
