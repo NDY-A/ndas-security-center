@@ -177,13 +177,23 @@ public static class HipsFindingProjection
     private static bool TryResolveFilePath(HipsEvent hipsEvent, out string path)
     {
         // 模块注入 / 特殊路径事件里 Target 才是可疑文件本身，其余事件优先取进程映像。
-        var useTargetFirst = hipsEvent.RuleId.Equals("HIPS.PROC.MODULE", StringComparison.OrdinalIgnoreCase) ||
-                             hipsEvent.RuleId.Equals("HIPS.IOC.SPECIAL_PATH", StringComparison.OrdinalIgnoreCase);
-        path = useTargetFirst
-            ? hipsEvent.Target ?? string.Empty
-            : !string.IsNullOrWhiteSpace(hipsEvent.ProcessPath)
-                ? hipsEvent.ProcessPath!
-                : hipsEvent.Target ?? string.Empty;
+        // IOA 的 DLL 侧载/注入命中（Sysmon EID7）证据里带 imageLoaded：真正的可疑文件是那个 DLL，不是宿主进程。
+        if (hipsEvent.RuleId.StartsWith("HIPS.IOA.", StringComparison.OrdinalIgnoreCase) &&
+            TryExtractEvidencePath(hipsEvent.Detail, "imageLoaded", out var imageLoaded))
+        {
+            path = imageLoaded;
+        }
+        else
+        {
+            // 模块注入 / 特殊路径事件里 Target 才是可疑文件本身，其余事件优先取进程映像。
+            var useTargetFirst = hipsEvent.RuleId.Equals("HIPS.PROC.MODULE", StringComparison.OrdinalIgnoreCase) ||
+                                 hipsEvent.RuleId.Equals("HIPS.IOC.SPECIAL_PATH", StringComparison.OrdinalIgnoreCase);
+            path = useTargetFirst
+                ? hipsEvent.Target ?? string.Empty
+                : !string.IsNullOrWhiteSpace(hipsEvent.ProcessPath)
+                    ? hipsEvent.ProcessPath!
+                    : hipsEvent.Target ?? string.Empty;
+        }
 
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
         {
@@ -202,6 +212,33 @@ public static class HipsFindingProjection
             // 元数据读不到时按文件处理。
         }
 
+        return true;
+    }
+
+    private static bool TryExtractEvidencePath(string detail, string field, out string path)
+    {
+        path = string.Empty;
+        if (string.IsNullOrEmpty(detail))
+        {
+            return false;
+        }
+
+        var marker = field + "=";
+        var index = detail.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var start = index + marker.Length;
+        var end = detail.IndexOf(" | ", start, StringComparison.Ordinal);
+        var raw = (end < 0 ? detail[start..] : detail[start..end]).Trim().Trim('"');
+        if (raw.Length == 0 || !Path.IsPathFullyQualified(raw))
+        {
+            return false;
+        }
+
+        path = raw;
         return true;
     }
 

@@ -73,6 +73,19 @@ try
     Check("ioa pid-only excluded",
         HipsFindingProjection.TryCreate(Ev("HIPS.IOA.ps-encoded-command", HipsSeverity.High, target: "27328")) is null);
 
+    // IOA EID7 DLL 侧载：证据里的 imageLoaded（DLL）才是可疑文件，而不是宿主进程
+    var loadedDll = Path.Combine(temp, "loaded.dll");
+    var ioaDll = HipsFindingProjection.TryCreate(Ev("HIPS.IOA.unsigned-dll-in-script-host", HipsSeverity.High,
+        processPath: sample,
+        detail: "脚本宿主加载未签名用户目录 DLL。｜EID 7 | image=" + sample +
+                " | commandLine=powershell -File x.ps1 | imageLoaded=" + loadedDll + " | signed=false"));
+    Check("ioa imageLoaded dll preferred", ioaDll?.FilePath == loadedDll);
+
+    var ioaRelative = HipsFindingProjection.TryCreate(Ev("HIPS.IOA.unsigned-dll-in-script-host", HipsSeverity.High,
+        processPath: sample,
+        detail: "｜EID 7 | image=" + sample + " | imageLoaded=evil.dll | signed=false"));
+    Check("ioa relative imageLoaded falls back to process", ioaRelative?.FilePath == sample);
+
     // 模块注入：取 Target 的 DLL 而不是宿主进程
     var dll = Path.Combine(temp, "sideload.dll");
     File.WriteAllText(dll, "dll");
